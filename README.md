@@ -58,6 +58,4 @@ Redirects: `/book-now` → `/booking/lessons` (astro.config), `/submit-music` �
 
 ## Deploy
 
-Push to `main`. Cloudflare Pages builds automatically.
-
-Build command: `npm run build` · Output dir: `dist`
+CI is the canonical pipeline from `mini-app-polis/.github` (`.github/workflows/ci.yml`): it builds the site and uploads `dist` to Cloudflare Pages, the dev site from `dev` and production, after a release, from `main`; Pages' own Git builds are off. The build values come from repository variables synced from Doppler by `infra`, and the `smoke` job checks the deployed site.

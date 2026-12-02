@@ -1,82 +1,129 @@
 name: CI
 
+# The canonical pipeline, from mini-app-polis/.github at its current major
+# (that repository's README, "The canonical pipeline"), with this
+# repository's inputs: astro-site, built in the pipeline and uploaded to
+# Cloudflare Pages. Every stage is a job of this one run, so the run's graph
+# shows every stage of a commit with its result.
+#
+# On dev a commit is built for development and deployed to the dev site; on
+# main it is built for production, released, and deployed to production
+# behind the `production` environment. A pull request runs the stages up to
+# build and deploys nothing. Pages itself builds nothing on a push (its Git
+# builds are off in mini-app-polis/infra).
+#
+# After the pipeline, in the same run: smoke, below.
 on:
   push:
     branches: [main, dev]
   pull_request:
-    branches: [main, dev]
 
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  # Delegates to the fleet's shared security workflow: gitleaks over
-  # full history, `npm audit` against the resolved dependency set, and
-  # semgrep. sbom: false because SEC-005 does not apply to a static-site.
-  security:
-    uses: mini-app-polis/.github/.github/workflows/security.yml@v3
-    with:
-      language: typescript
-      package-manager: npm
-      sbom: false
-
-  test:
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Setup Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-          # A floating "22" takes the runner's cached 22.x, which can be
-          # older than the minimum the site's Astro version requires.
-          check-latest: true
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Type check
-        run: npm run check
-
-      - name: Build
-        run: npm run build
-        env:
-          # The build stops without these. CI only proves the site builds and
-          # type-checks, so it points at the development API and uses
-          # Cloudflare's test site key, which passes every challenge. Pages
-          # builds carry the real values, set by infra.
-          PUBLIC_API_URL: https://dev-api.kaianolevine.com
-          PUBLIC_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
-          # Consumed at build time through import.meta.env and baked into the
-          # client bundle. Without it the build succeeds and ships a site where
-          # Clerk never initialises, so nobody can sign in.
-          PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.PUBLIC_CLERK_PUBLISHABLE_KEY }}
-
-  release:
-    needs: [test, security]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+  # The pipeline's stages ask for these, and GitHub checks a reusable
+  # workflow's permissions before any job's `if`; each stage is granted
+  # only its own.
+  pipeline:
     permissions:
       contents: write
       issues: write
       pull-requests: write
-    # VER-006: semantic-release and its plugins from the fleet's shared lockfile.
-    uses: mini-app-polis/.github/.github/workflows/release.yml@v3
+      id-token: write
+      packages: write
+      statuses: write
+    uses: mini-app-polis/.github/.github/workflows/pipeline.yml@v3
+    with:
+      profile: astro-site
+      unit-script: test:unit
+      pages-project: website-astro-wcs
+      cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      # The pages.dev addresses of production and of the dev branch.
+      url: ${{ vars.SITE_URL_PRODUCTION }}
+      url-development: ${{ vars.SITE_URL_DEVELOPMENT }}
+      # The values the build bakes into the site, per environment. All of
+      # them end up in public HTML and JavaScript. The repository variables
+      # are synced from Doppler by mini-app-polis/infra (doppler/github.tf).
+      site-build-env: |
+        PUBLIC_API_URL=${{ vars.PUBLIC_API_URL_PRODUCTION }}
+        PUBLIC_CLERK_PUBLISHABLE_KEY=${{ vars.PUBLIC_CLERK_PUBLISHABLE_KEY_PRODUCTION }}
+        PUBLIC_TURNSTILE_SITE_KEY=${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
+      site-build-env-development: |
+        PUBLIC_API_URL=${{ vars.PUBLIC_API_URL_DEVELOPMENT }}
+        PUBLIC_CLERK_PUBLISHABLE_KEY=${{ vars.PUBLIC_CLERK_PUBLISHABLE_KEY_DEVELOPMENT }}
+        PUBLIC_TURNSTILE_SITE_KEY=${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
+    # The promote App's credentials for the release, the evaluation key, the
+    # errors channel's webhook and CLOUDFLARE_PAGES_API_TOKEN, which the
+    # pipeline passes to its stages.
+    secrets: inherit
 
-  # Conformance is graded on every push to main once CI passes, before the
-  # release (CD-031), so a promotion that cuts no release (docs or chore
-  # commits only) is graded too. Nothing waits for the answer: the job
-  # reports whether the request landed, never what was found.
-  evaluate:
-    needs: [test, security]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    uses: mini-app-polis/.github/.github/workflows/evaluate.yml@v3
-    secrets:
-      api-key: ${{ secrets.CI_VALIDATOR_API_KEY }}
+  # The pipeline's verify stage checks that the site answers and serves this
+  # commit's upload; this checks what is inside it (CD-032). The values are
+  # baked in at build time, so a wrong one shows up here and nowhere else.
+  # It makes sure the site:
+  #   - serves the home page and deep links;
+  #   - is built to call this environment's API (<html data-api-url>), and the
+  #     API answers /health;
+  #   - carries this environment's Clerk key, pk_test_ on dev and pk_live_ in
+  #     production, never the other.
+  # All of it is read-only, so it runs against production too.
+  smoke:
+    needs: pipeline
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    env:
+      SITE: ${{ github.ref == 'refs/heads/main' && vars.SITE_URL_PRODUCTION || vars.SITE_URL_DEVELOPMENT }}
+      API: ${{ github.ref == 'refs/heads/main' && 'https://api.kaianolevine.com' || 'https://dev-api.kaianolevine.com' }}
+      CLERK_KEY: ${{ github.ref == 'refs/heads/main' && 'pk_live_' || 'pk_test_' }}
+      WRONG_CLERK_KEY: ${{ github.ref == 'refs/heads/main' && 'pk_test_' || 'pk_live_' }}
+    steps:
+      - name: Smoke-test the site
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          case "$SITE" in http://*|https://*) ;; *) SITE="https://$SITE" ;; esac
+          SITE="${SITE%/}"
+          get() { curl -fsSL --retry 3 "$SITE$1"; }
+
+          # Every script a page loads, followed a few imports deep: Clerk's
+          # key sits in a chunk the page's own script imports, not in the
+          # page or the script itself.
+          bundle() {
+            local seen=" " queue next js dir p
+            queue=$(get "$1" | grep -oE '/_astro/[A-Za-z0-9._/-]+\.js' | sort -u || true)
+            for _ in 1 2 3; do
+              next=""
+              for p in $queue; do
+                case "$seen" in *" $p "*) continue ;; esac
+                seen="$seen$p "
+                js=$(get "$p") || continue
+                printf '%s\n' "$js"
+                dir=${p%/*}
+                next+=" $(grep -oE '"\./[A-Za-z0-9._-]+\.js"' <<<"$js" | tr -d '"' | sed "s#^\./#$dir/#" || true)"
+                next+=" $(grep -oE '/_astro/[A-Za-z0-9._/-]+\.js' <<<"$js" || true)"
+              done
+              queue=$(tr ' ' '\n' <<<"$next" | sort -u)
+            done
+          }
+
+          html=$(get /) || fail "$SITE/ did not load."
+          api=$(grep -oE 'data-api-url="[^"]*"' <<<"$html" | head -n 1 | sed -E 's/^data-api-url="(.*)"$/\1/' || true)
+          [ -n "$api" ] || fail "$SITE/ is built with no API URL (data-api-url) — PUBLIC_API_URL is unset: it comes from a repository variable synced from Doppler by mini-app-polis/infra."
+          [ "${api%/}" = "$API" ] || fail "$SITE/ is built to call $api; this environment needs $API."
+
+          for path in /sets/ /live/ /about/; do
+            get "$path" >/dev/null || fail "A deep link ($SITE$path) did not load."
+          done
+
+          # Match real keys (prefix plus the encoded instance), not the bare
+          # prefixes Clerk's own code carries for parsing keys.
+          keys=$(bundle /sign-in/ | grep -oE 'pk_(test|live)_[A-Za-z0-9]{20,}' | sort -u || true)
+          [ -n "$keys" ] || fail "No Clerk publishable key found in the sign-in page's scripts."
+          if grep -q "^$WRONG_CLERK_KEY" <<<"$keys"; then fail "The site is built with a $WRONG_CLERK_KEY Clerk key; this environment needs $CLERK_KEY."; fi
+          grep -q "^$CLERK_KEY" <<<"$keys" || fail "The site is not built with a $CLERK_KEY Clerk key."
+
+          curl -fsS -o /dev/null --retry 3 "$API/health" || fail "$API/health did not answer."
+          echo "Site OK at $SITE (calls $API)"
