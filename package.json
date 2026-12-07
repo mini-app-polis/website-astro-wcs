@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@astrojs/preact": "6.1.6",
-    "@clerk/astro": "4.1.30",
+    "@clerk/astro": "4.1.33",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "7.4.13",
     "preact": "^10.29.2",
