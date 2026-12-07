@@ -1,3 +1,10 @@
+## [2.22.1](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.22.0...v2.22.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** bump @clerk/astro ([3318261](https://github.com/mini-app-polis/website-astro-wcs/commit/33182610e2786a493d90a9202bf234d0af17c764))
+
 # [2.22.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.21.3...v2.22.0) (2026-12-02)
 
 
