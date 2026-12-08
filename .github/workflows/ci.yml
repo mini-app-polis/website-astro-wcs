@@ -12,7 +12,7 @@ name: CI
 # build and deploys nothing. Pages itself builds nothing on a push (its Git
 # builds are off in mini-app-polis/infra).
 #
-# After the pipeline, in the same run: smoke, below.
+# After the pipeline, in the same run: smoke and, on dev, contract, below.
 on:
   push:
     branches: [main, dev]
@@ -127,3 +127,24 @@ jobs:
 
           curl -fsS -o /dev/null --retry 3 "$API/health" || fail "$API/health did not answer."
           echo "Site OK at $SITE (calls $API)"
+
+  # On dev, the live contract suite (tests/contract): what this site sends and
+  # reads, checked against the development API (TEST-016). Read-only, so it
+  # needs no key. contract.yml runs it again whenever that API is deployed.
+  # Not on the promotion pull request: its head is the dev commit checked here
+  # (CD-035).
+  contract:
+    needs: pipeline
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      CONTRACT_API_URL: ${{ vars.CONTRACT_API_URL || 'https://dev-api.kaianolevine.com' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: npm run test:contract

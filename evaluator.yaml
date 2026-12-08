@@ -13,3 +13,8 @@ traits:
 # XSTACK-001 covered by static-site type scoping (no server-side logic).
 # XSTACK-003 (pnpm) covered by static-site type scoping (npm permitted for static sites).
 # CD-002/009/010 covered by static-site type scoping (no server runtime).
+
+exemptions:
+  - rule: CD-042
+    paths: [.github/workflows/contract.yml]
+    reason: "contract.yml runs on repository_dispatch (dev-api-deployed) because its trigger is the other side of the contract: api-kaianolevine-com sends it once its development API is deployed, so dev's suite meets the API that is actually live. No commit to this repository starts that run, so it cannot be a ci.yml job after the pipeline; a push to dev here already runs the same suite from ci.yml after the pipeline. It only reads, and deploys nothing."

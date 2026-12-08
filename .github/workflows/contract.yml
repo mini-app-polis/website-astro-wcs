@@ -12,21 +12,16 @@ name: Contract
 # Configuration (optional): repository variable CONTRACT_API_URL. Defaults
 # to https://dev-api.kaianolevine.com.
 #
-# When it runs — whenever either side of the contract changes:
-#   - a push to dev here: the site's calls may have changed;
-#   - `dev-api-deployed`: api-kaianolevine-com's deployed workflow sends this
-#     once Railway reports a successful dev deploy, so the suite checks the
-#     API that is actually live rather than the one it replaced;
-#   - by hand.
-# Not on the promotion pull request to main: its head is dev's latest
-# commit, already checked by the push run, whose result the pull request
-# shows (CD-035).
+# This run is for when the other side of the contract changes:
+# api-kaianolevine-com sends `dev-api-deployed` once its development API is
+# deployed, so the suite checks the API that is actually live rather than the
+# one it replaced. It can also be started by hand. A push to dev here runs the
+# same suite from ci.yml, after the pipeline.
+#
 # A repository_dispatch always runs this file from main, so that run checks
 # out dev explicitly: it is dev's suite that should meet dev's API.
 
 on:
-  push:
-    branches: [dev]
   repository_dispatch:
     types: [dev-api-deployed]
   workflow_dispatch:
