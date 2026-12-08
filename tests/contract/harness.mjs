@@ -13,8 +13,8 @@
 // in ALLOWED_DEV_HOSTS are called, so a production host added later is refused
 // without a change here — the same guard as common-python-utils' harness.
 //
-// Configuration: CONTRACT_API_URL, the development API's base URL. contract.yml
-// defaults it to https://dev-api.kaianolevine.com. A local API on
+// Configuration: CONTRACT_API_URL, the development API's base URL. ci.yml and
+// contract.yml default it to https://dev-api.kaianolevine.com. A local API on
 // http://localhost works too, for running the suite by hand.
 
 import assert from "node:assert/strict";
