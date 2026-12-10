@@ -15,3 +15,30 @@
 id = "GHSA-fc5q-39xc-vjpf"
 ignoreUntil = 2027-01-17
 reason = "picomatch <=4.0.7, no fixed release; build-time only via astro and vite matching the repository's own globs, never on user input"
+
+# css-what: every version before 8.1.0 can overflow the call stack on deeply
+# nested selectors and re-emits raw CSS delimiters (GHSA-2xp8-p559-r942,
+# GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff, 2026-12). It arrives only at build
+# time: through svgo, which astro runs on this repository's own SVGs, and
+# through node-html-parser, which @preact/preset-vite's prerender runs on this
+# site's own pages. svgo's newest release still requires css-what ^7 and
+# node-html-parser's css-select 5 requires ^6. No selector from outside the
+# repository reaches it.
+#
+# To clear: once svgo and node-html-parser accept css-what ^8.1.0, run
+# `npm update` and delete these entries.
+
+[[IgnoredVulns]]
+id = "GHSA-2xp8-p559-r942"
+ignoreUntil = 2027-01-17
+reason = "css-what <8.1.0 via svgo (^7) and node-html-parser (^6), build-time only on the repository's own SVGs and pages"
+
+[[IgnoredVulns]]
+id = "GHSA-4x64-245j-54h4"
+ignoreUntil = 2027-01-17
+reason = "css-what <8.1.0 via svgo (^7) and node-html-parser (^6), build-time only on the repository's own SVGs and pages"
+
+[[IgnoredVulns]]
+id = "GHSA-9j36-46c5-8qff"
+ignoreUntil = 2027-01-17
+reason = "css-what <8.1.0 via svgo (^7) and node-html-parser (^6), build-time only on the repository's own SVGs and pages"
