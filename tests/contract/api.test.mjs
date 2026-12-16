@@ -309,3 +309,46 @@ test("POST /v1/discovery/songs/{id}/skip without a token refuses with 401", asyn
   });
   expectError(res, path, 401);
 });
+
+// The lessons page's booking flow (VN-7). It reads a type's open times, its
+// length, cancellation policy and price options, and books with a Turnstile
+// token. Without a token the API must refuse before asking YouCanBookMe to
+// book anything, which also proves it still takes the fields the form sends.
+test("GET /v1/booking/types/wcs-you-come-to-me/availability — the booking flow's open times", async () => {
+  const path = "/v1/booking/types/wcs-you-come-to-me/availability";
+  const res = await call(path);
+  assert.equal(res.status, 200, `${path} answered ${res.status}`);
+  const { type, slots } = res.body.data;
+  for (const field of ["id", "title", "person", "duration_minutes", "time_zone", "refund_notice_hours", "late_refund_percent", "prices"]) {
+    assert.ok(field in type, `${path} type lacks ${field}`);
+  }
+  assert.ok(Array.isArray(type.prices), `${path} prices is not a list`);
+  for (const price of type.prices) {
+    for (const field of ["id", "label", "amount", "currency"]) assert.ok(field in price, `${path} price lacks ${field}`);
+  }
+  assert.ok(Array.isArray(slots), `${path} slots is not a list`);
+  for (const slot of slots.slice(0, 5)) {
+    assert.ok(slot.starts_at && slot.ends_at, `${path} slot lacks its times`);
+  }
+});
+
+test("GET /v1/booking/types/{id}/availability — an unknown type is a 404", async () => {
+  const path = "/v1/booking/types/no-such-type/availability";
+  expectError(await call(path), path, 404);
+});
+
+test("POST /v1/booking/types/wcs-you-come-to-me/bookings without a Turnstile token is refused", async () => {
+  const path = "/v1/booking/types/wcs-you-come-to-me/bookings";
+  const res = await call(path, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      starts_at: "2026-12-18T15:00:00Z",
+      name: "Contract Suite",
+      email: "contract-suite@example.com",
+      turnstile_token: "",
+      option_id: "cash",
+    }),
+  });
+  expectError(res, path, 422);
+});

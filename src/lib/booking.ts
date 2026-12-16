@@ -1,0 +1,186 @@
+// The guided booking flow: which kind of lesson a visitor wants, the open
+// times of the booking type it leads to, and booking one through the API
+// (GET /v1/booking/types/{id}/availability, POST .../bookings). YouCanBookMe
+// is the engine underneath; the visitor never leaves the site for a choice
+// that has a booking type. A choice without one still links out to its own
+// booking page.
+//
+// Nothing here is specific to this site: the choices are passed in, so
+// another site can offer its own.
+
+/** One answer to "what kind of lesson?": booked here, or linked out. */
+export type Choice =
+  | { label: string; detail?: string; typeId: string }
+  | { label: string; detail?: string; href: string };
+
+/** A price a visitor can choose (amount in cents). */
+export interface PriceOption {
+  id: string;
+  label: string;
+  amount: number;
+  currency: string;
+}
+
+/** What the availability route says of a booking type. */
+export interface BookingType {
+  id: string;
+  title: string;
+  person: string;
+  duration_minutes: number;
+  time_zone: string;
+  refund_notice_hours?: number;
+  late_refund_percent?: number;
+  prices?: PriceOption[];
+}
+
+export interface Slot {
+  starts_at: string;
+  ends_at: string;
+}
+
+export interface Availability {
+  type: BookingType;
+  slots: Slot[];
+}
+
+/** One day's open times, in the booked person's time zone. */
+export interface Day {
+  key: string;
+  label: string;
+  slots: { starts_at: string; label: string }[];
+}
+
+/** Whether a choice is booked on the site rather than linked out. */
+export function booksHere(choice: Choice): choice is Extract<Choice, { typeId: string }> {
+  return "typeId" in choice;
+}
+
+/** The open times grouped by day, in ``timeZone``, in order. */
+export function groupByDay(slots: Slot[], timeZone: string, locale = "en-US"): Day[] {
+  const dayKey = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const dayLabel = new Intl.DateTimeFormat(locale, {
+    timeZone,
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+  const timeLabel = new Intl.DateTimeFormat(locale, {
+    timeZone,
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const days = new Map<string, Day>();
+  const ordered = [...slots].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  for (const slot of ordered) {
+    const at = new Date(slot.starts_at);
+    const key = dayKey.format(at);
+    let day = days.get(key);
+    if (!day) {
+      day = { key, label: dayLabel.format(at), slots: [] };
+      days.set(key, day);
+    }
+    day.slots.push({ starts_at: slot.starts_at, label: timeLabel.format(at) });
+  }
+  return [...days.values()];
+}
+
+/** The option this form books with: one that costs nothing, when the type
+ * has options at all. Undefined when the type has none (it books free), and
+ * null when every option costs something (this form cannot take a card). */
+export function freeOption(type: BookingType): string | undefined | null {
+  const prices = type.prices ?? [];
+  if (prices.length === 0) return undefined;
+  return prices.find((p) => p.amount === 0)?.id ?? null;
+}
+
+/** The booking request's body. */
+export function bookingBody(input: {
+  startsAt: string;
+  name: string;
+  email: string;
+  turnstileToken: string;
+  optionId?: string;
+}): Record<string, string> {
+  const body: Record<string, string> = {
+    starts_at: input.startsAt,
+    name: input.name.trim(),
+    email: input.email.trim(),
+    turnstile_token: input.turnstileToken,
+  };
+  if (input.optionId) body.option_id = input.optionId;
+  return body;
+}
+
+/** What the visitor is told when a booking is refused, by the API's error code. */
+export function bookingError(status: number, code?: string): string {
+  if (status === 409 || code === "slot_taken") {
+    return "That time was just taken. Pick another one below.";
+  }
+  if (code === "challenge_failed") return "The spam check did not pass. Try again.";
+  if (status === 422) return "Check your name, email and the time chosen, then try again.";
+  return "The booking could not be made just now. Try again in a moment, or use the contact page.";
+}
+
+/** The cancellation policy in a sentence, or null when the type states none. */
+export function policyText(type: BookingType): string | null {
+  const hours = type.refund_notice_hours;
+  if (hours === undefined) return null;
+  const late = type.late_refund_percent ?? 0;
+  const lateText = late === 0 ? "no refund" : `a ${late}% refund`;
+  return `Cancel at least ${hours} hours ahead for a full refund; with less notice, ${lateText}.`;
+}
+
+function apiError(body: unknown): string | undefined {
+  if (body && typeof body === "object" && "error" in body) {
+    const error = (body as { error?: { code?: unknown } }).error;
+    if (error && typeof error.code === "string") return error.code;
+  }
+  return undefined;
+}
+
+/** A type's open times. Throws with a visitor-facing message on failure. */
+export async function fetchAvailability(
+  apiBase: string,
+  typeId: string,
+  fetcher: typeof fetch = fetch,
+): Promise<Availability> {
+  const base = apiBase.replace(/\/$/, "");
+  const res = await fetcher(`${base}/v1/booking/types/${encodeURIComponent(typeId)}/availability`, {
+    headers: { accept: "application/json" },
+  });
+  if (!res.ok) throw new Error("Open times could not be loaded just now. Try again in a moment.");
+  return (await res.json()).data as Availability;
+}
+
+export type BookResult =
+  | { ok: true; bookingId: string; startsAt: string; endsAt: string }
+  | { ok: false; status: number; message: string };
+
+/** Book one open time. Never throws for a refusal: it says why instead. */
+export async function book(
+  apiBase: string,
+  typeId: string,
+  body: Record<string, string>,
+  fetcher: typeof fetch = fetch,
+): Promise<BookResult> {
+  const base = apiBase.replace(/\/$/, "");
+  let res: Response;
+  try {
+    res = await fetcher(`${base}/v1/booking/types/${encodeURIComponent(typeId)}/bookings`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", accept: "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    return { ok: false, status: 0, message: bookingError(0) };
+  }
+  const json = await res.json().catch(() => null);
+  if (!res.ok) return { ok: false, status: res.status, message: bookingError(res.status, apiError(json)) };
+  const data = json.data;
+  return { ok: true, bookingId: data.booking_id, startsAt: data.starts_at, endsAt: data.ends_at };
+}
