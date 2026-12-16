@@ -1,0 +1,24 @@
+---
+import Page from "../../layouts/Page.astro";
+import LogSong from "../../components/LogSong";
+import { getApiBase } from "../../lib/api";
+
+// The owner's Log song page (VN-3-07): installable, and a share target for
+// Android's Share menu (public/log-song.webmanifest). No gate here, by
+// design: authorization is the API's decision (discovery.sightings.write).
+// See docs/STATIC-AUTH-OFFLOAD.md.
+const apiBase = getApiBase();
+---
+
+<Page title="Log song" subtitle="A song heard, for the to-buy list">
+  <Fragment slot="head">
+    <link rel="manifest" href="/log-song.webmanifest" />
+    <meta name="theme-color" content="#0d0d0f" />
+  </Fragment>
+  <p class="mb-6 text-sm text-slate-400">
+    One song a line ("Title - Artist"), Spotify track or playlist links, or a Shazam share. Install
+    this page from the browser menu to share songs to it from other apps; with no connection they
+    wait here and are sent when you are back online.
+  </p>
+  <LogSong client:load apiBase={apiBase ?? ""} />
+</Page>
