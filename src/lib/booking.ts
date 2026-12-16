@@ -89,13 +89,20 @@ export function groupByDay(slots: Slot[], timeZone: string, locale = "en-US"): D
   return [...days.values()];
 }
 
-/** The option this form books with: one that costs nothing, when the type
- * has options at all. Undefined when the type has none (it books free), and
- * null when every option costs something (this form cannot take a card). */
-export function freeOption(type: BookingType): string | undefined | null {
-  const prices = type.prices ?? [];
-  if (prices.length === 0) return undefined;
-  return prices.find((p) => p.amount === 0)?.id ?? null;
+/** The option chosen first: the type's first, or none when it has no
+ * options (it books free). */
+export function defaultOption(type: BookingType): PriceOption | undefined {
+  return (type.prices ?? [])[0];
+}
+
+/** An amount in the currency's smallest unit, as the visitor reads it. */
+export function formatAmount(amount: number, currency: string, locale = "en-US"): string {
+  if (amount === 0) return "Free";
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency: currency.toUpperCase(),
+    minimumFractionDigits: amount % 100 === 0 ? 0 : 2,
+  }).format(amount / 100);
 }
 
 /** The booking request's body. */
@@ -105,6 +112,7 @@ export function bookingBody(input: {
   email: string;
   turnstileToken: string;
   optionId?: string;
+  paymentIntentId?: string;
 }): Record<string, string> {
   const body: Record<string, string> = {
     starts_at: input.startsAt,
@@ -113,6 +121,7 @@ export function bookingBody(input: {
     turnstile_token: input.turnstileToken,
   };
   if (input.optionId) body.option_id = input.optionId;
+  if (input.paymentIntentId) body.payment_intent_id = input.paymentIntentId;
   return body;
 }
 
@@ -122,6 +131,9 @@ export function bookingError(status: number, code?: string): string {
     return "That time was just taken. Pick another one below.";
   }
   if (code === "challenge_failed") return "The spam check did not pass. Try again.";
+  if (status === 402 || code === "payment_not_authorized") {
+    return "The card was not approved for this booking. Check it and try again.";
+  }
   if (status === 422) return "Check your name, email and the time chosen, then try again.";
   return "The booking could not be made just now. Try again in a moment, or use the contact page.";
 }
@@ -183,4 +195,48 @@ export async function book(
   if (!res.ok) return { ok: false, status: res.status, message: bookingError(res.status, apiError(json)) };
   const data = json.data;
   return { ok: true, bookingId: data.booking_id, startsAt: data.starts_at, endsAt: data.ends_at };
+}
+
+export type PaymentResult =
+  | {
+      ok: true;
+      paymentIntentId: string;
+      clientSecret: string;
+      publishableKey: string;
+      amount: number;
+      currency: string;
+    }
+  | { ok: false; message: string };
+
+/** Open a card payment for a paid option: the card is held, not charged,
+ * until the booking is made. Never throws: it says why instead. */
+export async function startPayment(
+  apiBase: string,
+  typeId: string,
+  optionId: string,
+  startsAt: string,
+  fetcher: typeof fetch = fetch,
+): Promise<PaymentResult> {
+  const base = apiBase.replace(/\/$/, "");
+  const failed = { ok: false as const, message: "Card payment could not be started just now. Try again in a moment." };
+  let res: Response;
+  try {
+    res = await fetcher(`${base}/v1/booking/types/${encodeURIComponent(typeId)}/payments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ option_id: optionId, starts_at: startsAt }),
+    });
+  } catch {
+    return failed;
+  }
+  if (!res.ok) return failed;
+  const data = (await res.json()).data;
+  return {
+    ok: true,
+    paymentIntentId: data.payment_intent_id,
+    clientSecret: data.client_secret,
+    publishableKey: data.publishable_key,
+    amount: data.amount,
+    currency: data.currency,
+  };
 }
