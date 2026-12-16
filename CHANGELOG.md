@@ -1,3 +1,10 @@
+# [2.26.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.25.0...v2.26.0) (2026-12-16)
+
+
+### Features
+
+* **booking:** book a you-come-to-me lesson on the lessons page through the API ([3e59eba](https://github.com/mini-app-polis/website-astro-wcs/commit/3e59ebaa92eb5fb540d742b35b97e6850e114c5b))
+
 # [2.25.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.24.0...v2.25.0) (2026-12-16)
 
 
