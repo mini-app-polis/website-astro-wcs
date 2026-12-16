@@ -19,6 +19,13 @@ const SET = {
   "track_count?": "number",
 };
 
+// pages/sets/detail.astro links a set's own Spotify playlist and SwingStation
+// page when the API has them.
+const SET_LINKS = {
+  "spotify_playlist_url?": "string|null",
+  "swingstation_url?": "string|null",
+};
+
 // pages/sets/detail.astro reads title, artist, bpm, genre, length_secs.
 const TRACK = {
   title: "string",
@@ -100,7 +107,7 @@ test("GET /v1/sets/{id} — set detail page", async (t) => {
   }
   const path = `/v1/sets/${encodeURIComponent(list[0].id)}`;
   const set = expectData(await call(path), path);
-  expectShape(set, { ...SET, tracks: "array" }, path);
+  expectShape(set, { ...SET, ...SET_LINKS, tracks: "array" }, path);
   set.tracks.forEach((track, i) => expectShape(track, TRACK, `${path}.tracks[${i}]`));
 });
 
@@ -199,6 +206,19 @@ test("GET /v1/tidal/playlists — the set page's TIDAL link", async (t) => {
     name: "string",
     url: "string",
   }, path);
+});
+
+// pages/sets/index.astro shows the SwingStation totals; before the first
+// reading the API answers 404, which the page shows as nothing.
+test("GET /v1/swingstation/stats — the sets page's SwingStation line", async () => {
+  const path = "/v1/swingstation/stats";
+  const res = await call(path);
+  if (res.status === 404) {
+    expectError(res, path, 404);
+    return;
+  }
+  const data = expectData(res, path);
+  expectShape(data, { captured_at: "string", totals: "object" }, path);
 });
 
 // Access rules. The site's signed-in pages (notes, admin) depend on these

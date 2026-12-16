@@ -1,10 +1,12 @@
 ---
 import Page from "../../layouts/Page.astro";
 import SetsList from "../../components/SetsList.astro";
+import { getApiBase } from "../../lib/api";
 
 const maxYear = new Date().getFullYear();
 const minYear = 2016;
 const years = Array.from({ length: maxYear - minYear + 1 }, (_, i) => maxYear - i);
+const apiBase = getApiBase();
 ---
 
 <Page title="Full History" subtitle={`${minYear}–${maxYear}`}>
@@ -18,7 +20,30 @@ const years = Array.from({ length: maxYear - minYear + 1 }, (_, i) => maxYear - 
     </span>
     <span class="font-mono text-sm text-accent transition-transform group-hover:translate-x-0.5">Open →</span>
   </a>
+  <!-- The DJ's SwingStation numbers, when the API has a reading. -->
+  <p
+    data-swingstation-line
+    data-api-base={apiBase}
+    class="mb-6 hidden font-mono text-sm text-slate-400"
+  ></p>
   <SetsList years={years} initialYear={maxYear} />
+  <script>
+    import { swingStationLine } from "../../lib/playlists";
+
+    const el = document.querySelector<HTMLElement>("[data-swingstation-line]");
+    const base = (el?.dataset.apiBase ?? "").replace(/\/$/, "");
+    if (el && base) {
+      fetch(`${base}/v1/swingstation/stats`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          const line = swingStationLine(json?.data?.totals);
+          if (!line) return;
+          el.textContent = `On SwingStation: ${line}`;
+          el.classList.remove("hidden");
+        })
+        .catch(() => {});
+    }
+  </script>
   <script is:inline define:vars={{ minYear, maxYear }}>
     // The range is fixed at build; carry it to the current year.
     const now = new Date().getFullYear();

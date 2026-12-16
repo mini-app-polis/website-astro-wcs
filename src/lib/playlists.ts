@@ -40,3 +40,30 @@ export function playlistUrl(rows: unknown, name: string | null): string | null {
   }
   return null;
 }
+
+
+export interface SwingStationTotals {
+  plays?: unknown;
+  likes?: unknown;
+  followers?: unknown;
+}
+
+/**
+ * One line of the DJ's SwingStation numbers ("1,234 plays · 56 likes ·
+ * 7 followers"), or null when there are none to show.
+ */
+export function swingStationLine(totals: SwingStationTotals | null | undefined): string | null {
+  if (!totals) return null;
+  const parts: string[] = [];
+  for (const [key, singular] of [
+    ["plays", "play"],
+    ["likes", "like"],
+    ["followers", "follower"],
+  ] as const) {
+    const n = totals[key];
+    if (typeof n === "number" && Number.isFinite(n) && n > 0) {
+      parts.push(`${n.toLocaleString("en-US")} ${n === 1 ? singular : key}`);
+    }
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
