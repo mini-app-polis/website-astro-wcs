@@ -1,3 +1,10 @@
+# [2.27.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.26.0...v2.27.0) (2026-12-16)
+
+
+### Features
+
+* **booking:** choose a rate and pay by card on the lesson booking form ([1b1690a](https://github.com/mini-app-polis/website-astro-wcs/commit/1b1690ac4663badbfddcf97e49e5d16ae9d22669))
+
 # [2.26.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.25.0...v2.26.0) (2026-12-16)
 
 
