@@ -61,6 +61,7 @@ const apiUrl = import.meta.env.PUBLIC_API_URL ?? "";
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,700;0,900;1,700;1,900&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <slot name="head" />
   </head>
   <body class="min-h-screen bg-gradient-to-b from-canvas2 to-canvas">
     <a

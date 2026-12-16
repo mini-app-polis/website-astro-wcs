@@ -1,0 +1,18 @@
+---
+import Page from "../../layouts/Page.astro";
+import DiscoveryLists from "../../components/DiscoveryLists";
+import { getApiBase } from "../../lib/api";
+
+// The owner's music discovery lists (VN-3-08). No gate here, by design:
+// authorization is the API's decision (discovery.songs.read and .write).
+// See docs/STATIC-AUTH-OFFLOAD.md.
+const apiBase = getApiBase();
+---
+
+<Page title="Music Discovery" subtitle="Songs heard: what to buy, what to settle, what you have">
+  <p class="mb-6 text-sm text-slate-400">
+    Every song you log lands on one list. To buy: not in the catalog, most recently heard first.
+    Think I have: a near match, answered once. Rediscovered: heard again and already yours.
+  </p>
+  <DiscoveryLists client:load apiBase={apiBase ?? ""} />
+</Page>

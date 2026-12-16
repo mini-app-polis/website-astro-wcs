@@ -279,3 +279,33 @@ test("POST /v1/contact without a Turnstile token is refused, and accepts the for
     assert.deepEqual(error.details?.missing, ["turnstileToken"], `${path} did not accept the form's field names`);
   }
 });
+
+// The /admin/discovery and /admin/log-song pages (VN-3). Anonymous, the API
+// must refuse every list and every sighting before reading or recording
+// anything.
+for (const list of ["to-buy", "think", "rediscovered"]) {
+  test(`GET /v1/discovery/lists/${list} without a token refuses with 401`, async () => {
+    const path = `/v1/discovery/lists/${list}`;
+    expectError(await call(path), path, 401);
+  });
+}
+
+test("POST /v1/discovery/sightings/text without a token refuses with 401", async () => {
+  const path = "/v1/discovery/sightings/text";
+  const res = await call(path, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ text: "Contract Suite - Refused Before Recording" }),
+  });
+  expectError(res, path, 401);
+});
+
+test("POST /v1/discovery/songs/{id}/skip without a token refuses with 401", async () => {
+  const path = "/v1/discovery/songs/00000000-0000-4000-8000-000000000000/skip";
+  const res = await call(path, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({}),
+  });
+  expectError(res, path, 401);
+});
