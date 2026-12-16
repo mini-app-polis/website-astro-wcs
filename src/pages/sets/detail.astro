@@ -25,7 +25,7 @@ const apiBase = getApiBase();
 
     <p class="font-mono text-sm text-slate-400" data-set-date></p>
 
-    <!-- The set's playlists on Spotify and TIDAL, where each has one. -->
+    <!-- The set on Spotify, TIDAL and SwingStation, where each has it. -->
     <p data-set-listen class="hidden flex-wrap items-center gap-3 text-sm text-slate-400">
       <span>Listen on</span>
     </p>
@@ -41,6 +41,7 @@ const apiBase = getApiBase();
 
 <script type="module">
   import { playlistUrl, setPlaylistName } from "../../lib/playlists";
+  import { safeUrl } from "../../lib/url";
 
   const root = document.querySelector("[data-set-detail]");
   const base = (root?.dataset.apiBase ?? "").replace(/\/$/, "");
@@ -70,8 +71,9 @@ const apiBase = getApiBase();
     if (!name || !listenEl) return;
     const [spotify, tidal] = await Promise.all([playlists("spotify"), playlists("tidal")]);
     const links = [
-      ["Spotify", playlistUrl(spotify, name)],
+      ["Spotify", set.spotify_playlist_url ? safeUrl(set.spotify_playlist_url) : playlistUrl(spotify, name)],
       ["TIDAL", playlistUrl(tidal, name)],
+      ["SwingStation", safeUrl(set.swingstation_url)],
     ].filter(([, url]) => url);
     for (const [label, url] of links) {
       const a = document.createElement("a");

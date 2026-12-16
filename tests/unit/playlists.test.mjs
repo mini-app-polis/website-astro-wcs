@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { playlistUrl, setPlaylistName } from "../../src/lib/playlists.ts";
+import { playlistUrl, setPlaylistName, swingStationLine } from "../../src/lib/playlists.ts";
 
 test("setPlaylistName is the source_file without .csv", () => {
   assert.equal(
@@ -35,4 +35,17 @@ test("playlistUrl refuses an unsafe URL and bad input", () => {
   assert.equal(playlistUrl(null, "A"), null);
   assert.equal(playlistUrl([{ name: "A", url: "https://x.example" }], null), null);
   assert.equal(playlistUrl([null, { name: 1 }], "A"), null);
+});
+
+test("swingStationLine shows the counts there are, in words", () => {
+  assert.equal(
+    swingStationLine({ plays: 1234, likes: 1, followers: 7 }),
+    "1,234 plays · 1 like · 7 followers",
+  );
+  assert.equal(swingStationLine({ plays: 3, likes: 0 }), "3 plays");
+});
+
+test("swingStationLine is null with nothing to show", () => {
+  assert.equal(swingStationLine(null), null);
+  assert.equal(swingStationLine({ plays: 0, likes: "5" }), null);
 });
