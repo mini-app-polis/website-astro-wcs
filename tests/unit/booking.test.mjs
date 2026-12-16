@@ -1,0 +1,124 @@
+// The guided booking flow's logic: choices, days and times in the booked
+// person's time zone, the request, and what a refusal tells the visitor.
+// Runs on Node's built-in type stripping (Node >= 22.18).
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  book,
+  bookingBody,
+  bookingError,
+  booksHere,
+  fetchAvailability,
+  freeOption,
+  groupByDay,
+  policyText,
+} from "../../src/lib/booking.ts";
+
+const TYPE = {
+  id: "wcs-you-come-to-me",
+  title: "WCS lesson: you come to me",
+  person: "Kaiano Levine",
+  duration_minutes: 60,
+  time_zone: "America/Chicago",
+  refund_notice_hours: 24,
+  late_refund_percent: 0,
+  prices: [
+    { id: "regular", label: "Regular", amount: 7000, currency: "usd" },
+    { id: "cash", label: "Pay in cash", amount: 0, currency: "usd" },
+  ],
+};
+
+function respond(status, body) {
+  return async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+test("a choice with a booking type books here; one with a link links out", () => {
+  assert.equal(booksHere({ label: "Here", typeId: "t" }), true);
+  assert.equal(booksHere({ label: "There", href: "https://example.com" }), false);
+});
+
+test("open times are grouped by day in the person's time zone, in order", () => {
+  const days = groupByDay(
+    [
+      { starts_at: "2026-12-19T15:00:00Z", ends_at: "2026-12-19T16:00:00Z" },
+      { starts_at: "2026-12-18T15:00:00Z", ends_at: "2026-12-18T16:00:00Z" },
+      // 11pm on the 18th in Chicago, though the 19th in UTC.
+      { starts_at: "2026-12-19T05:00:00Z", ends_at: "2026-12-19T06:00:00Z" },
+    ],
+    "America/Chicago",
+  );
+  assert.deepEqual(
+    days.map((d) => [d.key, d.slots.map((s) => s.label)]),
+    [
+      ["2026-12-18", ["9:00 AM", "11:00 PM"]],
+      ["2026-12-19", ["9:00 AM"]],
+    ],
+  );
+  assert.equal(days[0].label, "Fri, Dec 18");
+});
+
+test("the form books the free option, none for a type without options, and refuses an all-paid type", () => {
+  assert.equal(freeOption(TYPE), "cash");
+  assert.equal(freeOption({ ...TYPE, prices: [] }), undefined);
+  assert.equal(freeOption({ ...TYPE, prices: undefined }), undefined);
+  assert.equal(freeOption({ ...TYPE, prices: [TYPE.prices[0]] }), null);
+});
+
+test("the request trims what was typed and sends the option only when there is one", () => {
+  const base = { startsAt: "2026-12-18T15:00:00Z", name: " Ann ", email: " ann@example.com ", turnstileToken: "tok" };
+  assert.deepEqual(bookingBody({ ...base, optionId: "cash" }), {
+    starts_at: "2026-12-18T15:00:00Z",
+    name: "Ann",
+    email: "ann@example.com",
+    turnstile_token: "tok",
+    option_id: "cash",
+  });
+  assert.equal("option_id" in bookingBody(base), false);
+});
+
+test("a refusal tells the visitor what to do", () => {
+  assert.match(bookingError(409, "slot_taken"), /just taken/);
+  assert.match(bookingError(400, "challenge_failed"), /spam check/);
+  assert.match(bookingError(422, "validation_error"), /name, email/);
+  assert.match(bookingError(502, "booking_failed"), /contact page/);
+});
+
+test("the cancellation policy reads as a sentence", () => {
+  assert.equal(policyText(TYPE), "Cancel at least 24 hours ahead for a full refund; with less notice, no refund.");
+  assert.match(policyText({ ...TYPE, late_refund_percent: 50 }), /a 50% refund/);
+  assert.equal(policyText({ ...TYPE, refund_notice_hours: undefined }), null);
+});
+
+test("availability is read from the type's route", async () => {
+  let asked = "";
+  const fetcher = async (url) => {
+    asked = url;
+    return respond(200, { data: { type: TYPE, slots: [] } })();
+  };
+  const got = await fetchAvailability("https://api.example.com/", "wcs-you-come-to-me", fetcher);
+  assert.equal(asked, "https://api.example.com/v1/booking/types/wcs-you-come-to-me/availability");
+  assert.equal(got.type.title, TYPE.title);
+  await assert.rejects(fetchAvailability("https://api.example.com", "x", respond(502, {})), /could not be loaded/);
+});
+
+test("a booking answers with its id, or why it was refused", async () => {
+  const body = bookingBody({ startsAt: "2026-12-18T15:00:00Z", name: "Ann", email: "a@b.co", turnstileToken: "t", optionId: "cash" });
+  const done = await book(
+    "https://api.example.com",
+    "wcs-you-come-to-me",
+    body,
+    respond(200, { data: { booking_id: "bk_1", starts_at: "2026-12-18T15:00:00Z", ends_at: "2026-12-18T16:00:00Z" } }),
+  );
+  assert.deepEqual(done, { ok: true, bookingId: "bk_1", startsAt: "2026-12-18T15:00:00Z", endsAt: "2026-12-18T16:00:00Z" });
+
+  const taken = await book("https://api.example.com", "t", body, respond(409, { error: { code: "slot_taken" } }));
+  assert.equal(taken.ok, false);
+  assert.equal(taken.status, 409);
+  assert.match(taken.message, /just taken/);
+
+  const offline = await book("https://api.example.com", "t", body, async () => {
+    throw new TypeError("network");
+  });
+  assert.equal(offline.ok, false);
+});

@@ -1,14 +1,23 @@
 ---
 import Page from "../../layouts/Page.astro";
+import BookingFlow from "../../components/BookingFlow";
+import { getApiBase } from "../../lib/api";
+import type { Choice } from "../../lib/booking";
 
-const bookingLinks = [
+const apiBase = getApiBase();
+const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? "";
+
+// Where the lesson is. A choice with a booking type is booked right here
+// through the API; the others still link to their own booking page.
+const choices: Choice[] = [
+  {
+    label: "You Come To Me — Minneapolis",
+    detail: "Pick a time and book here",
+    typeId: "wcs-you-come-to-me",
+  },
   {
     label: "I Come To You — Twin Cities Area",
     href: "https://kaiano-wcs-icometoyou.youcanbook.me/",
-  },
-  {
-    label: "You Come To Me — Minneapolis",
-    href: "https://kaiano-wcs-youcometome.youcanbook.me/",
   },
   {
     label: "@ SWINGesota — Wednesdays",
@@ -18,7 +27,7 @@ const bookingLinks = [
     label: "@ Weekend Conventions",
     href: "https://kaiano-wcs-convention.youcanbook.me/",
   },
-] as const;
+];
 
 // Lesson info accordions — order matches render below
 const lessonDocs = [
@@ -34,7 +43,7 @@ const lessonDocs = [
   subtitle="Private lessons with Kaiano Levine"
 >
   <div class="space-y-10">
-    <!-- Booking links -->
+    <!-- Booking -->
     <section class="space-y-4">
       <div>
         <h2 class="font-serif text-xl font-black italic tracking-tight" style="font-variation-settings: 'opsz' 72;">Book a Lesson</h2>
@@ -46,19 +55,13 @@ const lessonDocs = [
         </p>
       </div>
 
-      <div class="grid gap-3 sm:grid-cols-2">
-        {bookingLinks.map((link) => (
-          <a
-            href={link.href}
-            target="_blank"
-            rel="noreferrer"
-            class="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.02] px-5 py-4 text-sm font-medium transition-colors hover:border-white/20 hover:bg-white/[0.04] hover:text-accent"
-          >
-            {link.label}
-            <span class="ml-3 font-mono text-slate-500">↗</span>
-          </a>
-        ))}
-      </div>
+      <BookingFlow
+        client:load
+        apiBase={apiBase ?? ""}
+        turnstileSiteKey={turnstileSiteKey}
+        question="Where would you like your lesson?"
+        choices={choices}
+      />
     </section>
 
     <!-- Lesson information accordions -->
