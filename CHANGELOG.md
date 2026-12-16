@@ -1,3 +1,10 @@
+# [2.30.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.29.0...v2.30.0) (2026-12-16)
+
+
+### Features
+
+* **booking:** open the booking flow in a dialog ([c93cf31](https://github.com/mini-app-polis/website-astro-wcs/commit/c93cf311838d159c3d92065a7180958d21b34cf0))
+
 # [2.29.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.28.0...v2.29.0) (2026-12-16)
 
 
