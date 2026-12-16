@@ -15,9 +15,11 @@ import {
   type PriceOption,
 } from "../lib/booking";
 
-// The guided booking flow (VN-7): one question, then either the chosen type's
-// open times and a short form, booked through the API, or a link to the
-// choice's own booking page when it has no booking type here yet.
+// The guided booking flow (VN-7): one question on the page, then either a
+// dialog with the chosen type's open times and a short form, booked through
+// the API, or a link to the choice's own booking page when it has no booking
+// type here yet. Closing the dialog (its close button, Escape or a click
+// outside it) starts over; it stays open while a booking is being made.
 //
 // A type's price options are offered once a time is chosen. A free option
 // books straight away. A paid one opens a card payment first: the API holds
@@ -112,6 +114,7 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
   const [error, setError] = useState("");
   const [booked, setBooked] = useState<string | null>(null);
   const [paymentId, setPaymentId] = useState<string | null>(null);
+  const dialogEl = useRef<HTMLDialogElement>(null);
   const widgetEl = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
   const cardEl = useRef<HTMLDivElement>(null);
@@ -133,7 +136,20 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
 
   useEffect(() => {
     if (typeId) void load(typeId);
+    const dialog = dialogEl.current;
+    if (!dialog) return;
+    if (typeId && !dialog.open) dialog.showModal();
+    if (!typeId && dialog.open) dialog.close();
   }, [typeId]);
+
+  // Closing starts over: the next choice opens a fresh flow.
+  function close() {
+    setTypeId(null);
+    setStartsAt(null);
+    setError("");
+    setBooked(null);
+    setAvailability(null);
+  }
 
   // The challenge belongs to the form for one time: shown with it, removed with it.
   useEffect(() => {
@@ -257,61 +273,45 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
     }
   }
 
-  if (booked && availability) {
-    return (
-      <div class="rounded-xl border border-accent/40 bg-accent/5 px-5 py-4 text-sm" role="status">
-        <p class="font-medium text-slate-100">
-          Booked: {availability.type.title}, {when(booked, availability.type.time_zone)}.
-        </p>
-        <p class="mt-1 text-slate-400">
-          {paid && option ? `Your card was charged ${formatAmount(option.amount, option.currency)}. ` : ""}A
-          confirmation is on its way to {email.trim()}.
-        </p>
-      </div>
-    );
-  }
+  const confirmation = booked && availability && (
+    <div class="rounded-xl border border-accent/40 bg-accent/5 px-5 py-4 text-sm" role="status">
+      <p class="font-medium text-slate-100">
+        Booked: {availability.type.title}, {when(booked, availability.type.time_zone)}.
+      </p>
+      <p class="mt-1 text-slate-400">
+        {paid && option ? `Your card was charged ${formatAmount(option.amount, option.currency)}. ` : ""}A confirmation
+        is on its way to {email.trim()}.
+      </p>
+    </div>
+  );
 
-  if (!typeId) {
-    return (
-      <div class="space-y-3">
-        <p class="text-sm text-slate-300">{question}</p>
-        <div class="grid gap-3 sm:grid-cols-2">
-          {choices.map((choice) =>
-            booksHere(choice) ? (
-              <button type="button" class={CARD} onClick={() => setTypeId(choice.typeId)}>
-                {choice.label}
-                {choice.detail && <span class="mt-1 block text-xs font-light text-slate-400">{choice.detail}</span>}
-              </button>
-            ) : (
-              <a href={choice.href} target="_blank" rel="noreferrer" class={CARD}>
-                {choice.label} <span class="ml-1 font-mono text-slate-500">↗</span>
-                {choice.detail && <span class="mt-1 block text-xs font-light text-slate-400">{choice.detail}</span>}
-              </a>
-            ),
-          )}
-        </div>
+  const question_ = (
+    <div class="space-y-3">
+      <p class="text-sm text-slate-300">{question}</p>
+      <div class="grid gap-3 sm:grid-cols-2">
+        {choices.map((choice) =>
+          booksHere(choice) ? (
+            <button type="button" class={CARD} onClick={() => setTypeId(choice.typeId)}>
+              {choice.label}
+              {choice.detail && <span class="mt-1 block text-xs font-light text-slate-400">{choice.detail}</span>}
+            </button>
+          ) : (
+            <a href={choice.href} target="_blank" rel="noreferrer" class={CARD}>
+              {choice.label} <span class="ml-1 font-mono text-slate-500">↗</span>
+              {choice.detail && <span class="mt-1 block text-xs font-light text-slate-400">{choice.detail}</span>}
+            </a>
+          ),
+        )}
       </div>
-    );
-  }
+    </div>
+  );
 
   const days = availability ? groupByDay(availability.slots, availability.type.time_zone) : [];
   const policy = availability ? policyText(availability.type) : null;
   const prices = availability?.type.prices ?? [];
 
-  return (
+  const flow = (
     <div class="space-y-5">
-      <button
-        type="button"
-        class="font-mono text-xs text-slate-500 hover:text-accent"
-        onClick={() => {
-          setTypeId(null);
-          setStartsAt(null);
-          setError("");
-        }}
-      >
-        ← Back
-      </button>
-
       {loadError && <p class="text-sm text-red-400">{loadError}</p>}
       {!availability && !loadError && <p class="text-sm text-slate-400">Loading open times…</p>}
 
@@ -424,6 +424,38 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
           )}
         </div>
       )}
+    </div>
+  );
+
+  return (
+    <div>
+      {question_}
+      <dialog
+        ref={dialogEl}
+        aria-label="Book a lesson"
+        class="m-auto max-h-[90vh] w-[min(40rem,calc(100%-2rem))] overflow-y-auto rounded-2xl border border-white/10 bg-slate-950 p-6 text-slate-100 backdrop:bg-black/70"
+        onCancel={(e) => {
+          if (busy) e.preventDefault();
+        }}
+        onClose={close}
+        onClick={(e) => {
+          // A click on the backdrop lands on the dialog itself.
+          if (e.target === dialogEl.current && !busy) dialogEl.current?.close();
+        }}
+      >
+        <div class="mb-4 flex justify-end">
+          <button
+            type="button"
+            aria-label="Close"
+            disabled={busy}
+            class="font-mono text-sm text-slate-500 hover:text-accent disabled:opacity-50"
+            onClick={() => dialogEl.current?.close()}
+          >
+            ✕
+          </button>
+        </div>
+        {typeId && (confirmation || flow)}
+      </dialog>
     </div>
   );
 }
