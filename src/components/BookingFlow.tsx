@@ -106,6 +106,7 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
   const [option, setOption] = useState<PriceOption | undefined>(undefined);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [address, setAddress] = useState("");
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -202,6 +203,10 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
       setError("Fill in your name and email.");
       return;
     }
+    if (availability.type.asks_address && !address.trim()) {
+      setError("Say where the lesson is.");
+      return;
+    }
     if (!token) {
       setError("Complete the spam check first.");
       return;
@@ -235,6 +240,7 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
         turnstileToken: token,
         optionId: option?.id,
         paymentIntentId: paid ? (paymentId ?? undefined) : undefined,
+        address: availability.type.asks_address ? address : undefined,
       }),
     );
     setBusy(false);
@@ -364,6 +370,16 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
                 onInput={(e) => setEmail((e.target as HTMLInputElement).value)}
                 required
               />
+              {availability.type.asks_address && (
+                <input
+                  class={INPUT}
+                  placeholder="Where the lesson is (address)"
+                  autocomplete="street-address"
+                  value={address}
+                  onInput={(e) => setAddress((e.target as HTMLInputElement).value)}
+                  required
+                />
+              )}
 
               {prices.length > 0 && (
                 <fieldset class="space-y-2">

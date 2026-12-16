@@ -31,6 +31,8 @@ export interface BookingType {
   refund_notice_hours?: number;
   late_refund_percent?: number;
   prices?: PriceOption[];
+  /** Booking it needs the booker's address (they say where the lesson is). */
+  asks_address?: boolean;
 }
 
 export interface Slot {
@@ -113,6 +115,7 @@ export function bookingBody(input: {
   turnstileToken: string;
   optionId?: string;
   paymentIntentId?: string;
+  address?: string;
 }): Record<string, string> {
   const body: Record<string, string> = {
     starts_at: input.startsAt,
@@ -122,6 +125,7 @@ export function bookingBody(input: {
   };
   if (input.optionId) body.option_id = input.optionId;
   if (input.paymentIntentId) body.payment_intent_id = input.paymentIntentId;
+  if (input.address?.trim()) body.address = input.address.trim();
   return body;
 }
 
@@ -131,6 +135,7 @@ export function bookingError(status: number, code?: string): string {
     return "That time was just taken. Pick another one below.";
   }
   if (code === "challenge_failed") return "The spam check did not pass. Try again.";
+  if (code === "address_required") return "Say where the lesson is.";
   if (status === 402 || code === "payment_not_authorized") {
     return "The card was not approved for this booking. Check it and try again.";
   }
