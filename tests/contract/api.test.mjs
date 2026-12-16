@@ -314,8 +314,10 @@ test("POST /v1/discovery/songs/{id}/skip without a token refuses with 401", asyn
 // length, cancellation policy and price options, and books with a Turnstile
 // token. Without a token the API must refuse before asking YouCanBookMe to
 // book anything, which also proves it still takes the fields the form sends.
-test("GET /v1/booking/types/wcs-you-come-to-me/availability — the booking flow's open times", async () => {
-  const path = "/v1/booking/types/wcs-you-come-to-me/availability";
+// The booking types the lessons page books right here.
+for (const typeId of ["wcs-you-come-to-me", "wcs-convention"]) {
+test(`GET /v1/booking/types/${typeId}/availability — the booking flow's open times`, async () => {
+  const path = `/v1/booking/types/${typeId}/availability`;
   const res = await call(path);
   assert.equal(res.status, 200, `${path} answered ${res.status}`);
   const { type, slots } = res.body.data;
@@ -331,6 +333,7 @@ test("GET /v1/booking/types/wcs-you-come-to-me/availability — the booking flow
     assert.ok(slot.starts_at && slot.ends_at, `${path} slot lacks its times`);
   }
 });
+}
 
 test("GET /v1/booking/types/{id}/availability — an unknown type is a 404", async () => {
   const path = "/v1/booking/types/no-such-type/availability";
