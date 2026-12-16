@@ -352,3 +352,13 @@ test("POST /v1/booking/types/wcs-you-come-to-me/bookings without a Turnstile tok
   });
   expectError(res, path, 422);
 });
+
+test("POST /v1/booking/types/wcs-you-come-to-me/payments for the free option is refused before Stripe", async () => {
+  const path = "/v1/booking/types/wcs-you-come-to-me/payments";
+  const res = await call(path, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ option_id: "cash", starts_at: "2026-12-18T15:00:00Z" }),
+  });
+  expectError(res, path, 400, "no_payment_needed");
+});

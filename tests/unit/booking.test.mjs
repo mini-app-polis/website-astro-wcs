@@ -9,10 +9,12 @@ import {
   bookingBody,
   bookingError,
   booksHere,
+  defaultOption,
   fetchAvailability,
-  freeOption,
+  formatAmount,
   groupByDay,
   policyText,
+  startPayment,
 } from "../../src/lib/booking.ts";
 
 const TYPE = {
@@ -58,11 +60,16 @@ test("open times are grouped by day in the person's time zone, in order", () => 
   assert.equal(days[0].label, "Fri, Dec 18");
 });
 
-test("the form books the free option, none for a type without options, and refuses an all-paid type", () => {
-  assert.equal(freeOption(TYPE), "cash");
-  assert.equal(freeOption({ ...TYPE, prices: [] }), undefined);
-  assert.equal(freeOption({ ...TYPE, prices: undefined }), undefined);
-  assert.equal(freeOption({ ...TYPE, prices: [TYPE.prices[0]] }), null);
+test("the first option is chosen first, and a type without options has none", () => {
+  assert.equal(defaultOption(TYPE).id, "regular");
+  assert.equal(defaultOption({ ...TYPE, prices: [] }), undefined);
+  assert.equal(defaultOption({ ...TYPE, prices: undefined }), undefined);
+});
+
+test("an amount reads as money, and nothing reads as free", () => {
+  assert.equal(formatAmount(7000, "usd"), "$70");
+  assert.equal(formatAmount(7050, "usd"), "$70.50");
+  assert.equal(formatAmount(0, "usd"), "Free");
 });
 
 test("the request trims what was typed and sends the option only when there is one", () => {
@@ -75,6 +82,8 @@ test("the request trims what was typed and sends the option only when there is o
     option_id: "cash",
   });
   assert.equal("option_id" in bookingBody(base), false);
+  assert.equal(bookingBody({ ...base, optionId: "regular", paymentIntentId: "pi_1" }).payment_intent_id, "pi_1");
+  assert.equal("payment_intent_id" in bookingBody(base), false);
 });
 
 test("a refusal tells the visitor what to do", () => {
@@ -82,6 +91,7 @@ test("a refusal tells the visitor what to do", () => {
   assert.match(bookingError(400, "challenge_failed"), /spam check/);
   assert.match(bookingError(422, "validation_error"), /name, email/);
   assert.match(bookingError(502, "booking_failed"), /contact page/);
+  assert.match(bookingError(402, "payment_not_authorized"), /card was not approved/);
 });
 
 test("the cancellation policy reads as a sentence", () => {
@@ -118,6 +128,34 @@ test("a booking answers with its id, or why it was refused", async () => {
   assert.match(taken.message, /just taken/);
 
   const offline = await book("https://api.example.com", "t", body, async () => {
+    throw new TypeError("network");
+  });
+  assert.equal(offline.ok, false);
+});
+
+test("a card payment is opened for the option and time, and says why when it cannot be", async () => {
+  let sent = null;
+  const fetcher = async (url, init) => {
+    sent = { url, body: JSON.parse(init.body) };
+    return respond(200, {
+      data: { payment_intent_id: "pi_1", client_secret: "pi_1_secret_x", publishable_key: "pk_test_x", amount: 7000, currency: "usd" },
+    })();
+  };
+  const opened = await startPayment("https://api.example.com", "wcs-you-come-to-me", "regular", "2026-12-18T15:00:00Z", fetcher);
+  assert.equal(sent.url, "https://api.example.com/v1/booking/types/wcs-you-come-to-me/payments");
+  assert.deepEqual(sent.body, { option_id: "regular", starts_at: "2026-12-18T15:00:00Z" });
+  assert.deepEqual(opened, {
+    ok: true,
+    paymentIntentId: "pi_1",
+    clientSecret: "pi_1_secret_x",
+    publishableKey: "pk_test_x",
+    amount: 7000,
+    currency: "usd",
+  });
+
+  const refused = await startPayment("https://api.example.com", "t", "cash", "x", respond(400, { error: { code: "no_payment_needed" } }));
+  assert.equal(refused.ok, false);
+  const offline = await startPayment("https://api.example.com", "t", "regular", "x", async () => {
     throw new TypeError("network");
   });
   assert.equal(offline.ok, false);

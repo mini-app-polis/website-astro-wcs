@@ -4,19 +4,30 @@ import {
   book,
   bookingBody,
   booksHere,
+  defaultOption,
   fetchAvailability,
-  freeOption,
+  formatAmount,
   groupByDay,
   policyText,
+  startPayment,
   type Availability,
   type Choice,
+  type PriceOption,
 } from "../lib/booking";
 
 // The guided booking flow (VN-7): one question, then either the chosen type's
 // open times and a short form, booked through the API, or a link to the
-// choice's own booking page when it has no booking type here yet. The
-// Turnstile widget is rendered explicitly, since it appears only once a time
-// is chosen.
+// choice's own booking page when it has no booking type here yet.
+//
+// A type's price options are offered once a time is chosen. A free option
+// books straight away. A paid one opens a card payment first: the API holds
+// the card for the amount (nothing is charged), Stripe's card field takes the
+// card, and the booking captures it once YouCanBookMe confirms. If the time
+// was taken meanwhile, the API releases the hold. Card details go to Stripe
+// only, never to this site or the API.
+//
+// Turnstile and Stripe.js are loaded only when needed, and their widgets are
+// rendered explicitly.
 
 type Props = {
   apiBase: string;
@@ -31,13 +42,26 @@ type TurnstileApi = {
   remove: (id: string) => void;
 };
 
+type StripeElements = {
+  create: (kind: string, opts?: object) => { mount: (el: HTMLElement) => void; destroy: () => void };
+};
+type StripeApi = {
+  elements: (opts: object) => StripeElements;
+  confirmPayment: (opts: object) => Promise<{
+    error?: { message?: string };
+    paymentIntent?: { id: string; status: string };
+  }>;
+};
+
 declare global {
   interface Window {
     turnstile?: TurnstileApi;
+    Stripe?: (key: string) => StripeApi;
   }
 }
 
 const TURNSTILE_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+const STRIPE_SRC = "https://js.stripe.com/v3/";
 
 const CARD =
   "rounded-xl border border-white/10 bg-white/[0.02] px-5 py-4 text-left text-sm font-medium transition-colors hover:border-white/20 hover:bg-white/[0.04] hover:text-accent";
@@ -45,22 +69,33 @@ const TIME =
   "rounded-full border border-white/15 bg-white/[0.03] px-3 py-1.5 font-mono text-xs text-slate-200 transition-colors hover:border-accent hover:text-accent";
 const INPUT =
   "w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-white/25 focus:outline-none";
+const SUBMIT =
+  "inline-flex items-center gap-2 rounded-full bg-accent px-6 py-2.5 font-mono text-sm font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-50";
 
-function loadTurnstile(): Promise<TurnstileApi> {
-  if (window.turnstile) return Promise.resolve(window.turnstile);
+function loadScript<T>(src: string, ready: () => T | undefined): Promise<T> {
+  const now = ready();
+  if (now) return Promise.resolve(now);
   return new Promise((resolve, reject) => {
-    let script = document.querySelector<HTMLScriptElement>(`script[src="${TURNSTILE_SRC}"]`);
+    let script = document.querySelector<HTMLScriptElement>(`script[src="${src}"]`);
     if (!script) {
       script = document.createElement("script");
-      script.src = TURNSTILE_SRC;
+      script.src = src;
       script.async = true;
       document.head.appendChild(script);
     }
-    script.addEventListener("load", () =>
-      window.turnstile ? resolve(window.turnstile) : reject(new Error("Turnstile did not load")),
-    );
-    script.addEventListener("error", () => reject(new Error("Turnstile did not load")));
+    script.addEventListener("load", () => {
+      const api = ready();
+      if (api) resolve(api);
+      else reject(new Error(`${src} did not load`));
+    });
+    script.addEventListener("error", () => reject(new Error(`${src} did not load`)));
   });
+}
+
+/** One open time, as "Fri, Dec 18 at 9:00 AM". */
+function when(startsAt: string, timeZone: string): string {
+  const day = groupByDay([{ starts_at: startsAt, ends_at: startsAt }], timeZone)[0];
+  return `${day?.label} at ${day?.slots[0]?.label}`;
 }
 
 export default function BookingFlow({ apiBase, turnstileSiteKey, question, choices }: Props) {
@@ -68,20 +103,28 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
   const [availability, setAvailability] = useState<Availability | null>(null);
   const [loadError, setLoadError] = useState("");
   const [startsAt, setStartsAt] = useState<string | null>(null);
+  const [option, setOption] = useState<PriceOption | undefined>(undefined);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [booked, setBooked] = useState<string | null>(null);
+  const [paymentId, setPaymentId] = useState<string | null>(null);
   const widgetEl = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
+  const cardEl = useRef<HTMLDivElement>(null);
+  const stripe = useRef<{ api: StripeApi; elements: StripeElements; destroy: () => void } | null>(null);
+
+  const paid = !!option && option.amount > 0;
 
   async function load(id: string) {
     setLoadError("");
     setAvailability(null);
     try {
-      setAvailability(await fetchAvailability(apiBase, id));
+      const got = await fetchAvailability(apiBase, id);
+      setAvailability(got);
+      setOption(defaultOption(got.type));
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : String(e));
     }
@@ -91,10 +134,11 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
     if (typeId) void load(typeId);
   }, [typeId]);
 
+  // The challenge belongs to the form for one time: shown with it, removed with it.
   useEffect(() => {
     if (!startsAt || !widgetEl.current) return;
     let cancelled = false;
-    loadTurnstile()
+    loadScript(TURNSTILE_SRC, () => window.turnstile)
       .then((api) => {
         if (cancelled || !widgetEl.current) return;
         widgetId.current = api.render(widgetEl.current, {
@@ -106,7 +150,6 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
       })
       .catch(() => setError("The spam check could not load. Refresh and try again."));
     return () => {
-      // The form leaves with the time it was for: so does its challenge.
       cancelled = true;
       if (widgetId.current && window.turnstile) window.turnstile.remove(widgetId.current);
       widgetId.current = null;
@@ -114,19 +157,47 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
     };
   }, [startsAt]);
 
+  // A card payment belongs to one time and one option: a change drops it.
+  function dropPayment() {
+    stripe.current?.destroy();
+    stripe.current = null;
+    setPaymentId(null);
+  }
+
+  useEffect(() => dropPayment, [startsAt, option?.id]);
+
   function resetChallenge() {
     setToken("");
     if (widgetId.current && window.turnstile) window.turnstile.reset(widgetId.current);
   }
 
+  async function openCard() {
+    if (!typeId || !startsAt || !option || !cardEl.current) return;
+    setBusy(true);
+    setError("");
+    const opened = await startPayment(apiBase, typeId, option.id, startsAt);
+    if (!opened.ok) {
+      setBusy(false);
+      setError(opened.message);
+      return;
+    }
+    try {
+      const factory = await loadScript(STRIPE_SRC, () => window.Stripe);
+      const api = factory(opened.publishableKey);
+      const elements = api.elements({ clientSecret: opened.clientSecret, appearance: { theme: "night" } });
+      const card = elements.create("payment");
+      card.mount(cardEl.current);
+      stripe.current = { api, elements, destroy: () => card.destroy() };
+      setPaymentId(opened.paymentIntentId);
+    } catch {
+      setError("The card form could not load. Refresh and try again.");
+    }
+    setBusy(false);
+  }
+
   async function submit(e: Event) {
     e.preventDefault();
     if (!availability || !startsAt || !typeId) return;
-    const optionId = freeOption(availability.type);
-    if (optionId === null) {
-      setError("This lesson can't be booked here yet. Use the contact page.");
-      return;
-    }
     if (!name.trim() || !email.trim()) {
       setError("Fill in your name and email.");
       return;
@@ -135,12 +206,36 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
       setError("Complete the spam check first.");
       return;
     }
+    if (paid && (!paymentId || !stripe.current)) {
+      setError("Enter your card first.");
+      return;
+    }
     setBusy(true);
     setError("");
+    if (paid && stripe.current) {
+      // Stripe holds the card for the amount; the booking below captures it.
+      const confirmed = await stripe.current.api.confirmPayment({
+        elements: stripe.current.elements,
+        redirect: "if_required",
+        confirmParams: { payment_method_data: { billing_details: { name: name.trim(), email: email.trim() } } },
+      });
+      if (confirmed.error || confirmed.paymentIntent?.status !== "requires_capture") {
+        setBusy(false);
+        setError(confirmed.error?.message ?? "The card was not approved. Check it and try again.");
+        return;
+      }
+    }
     const result = await book(
       apiBase,
       typeId,
-      bookingBody({ startsAt, name, email, turnstileToken: token, optionId }),
+      bookingBody({
+        startsAt,
+        name,
+        email,
+        turnstileToken: token,
+        optionId: option?.id,
+        paymentIntentId: paid ? (paymentId ?? undefined) : undefined,
+      }),
     );
     setBusy(false);
     if (result.ok) {
@@ -149,6 +244,7 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
     }
     setError(result.message);
     resetChallenge();
+    if (paid) dropPayment();
     if (result.status === 409) {
       setStartsAt(null);
       void load(typeId);
@@ -156,13 +252,15 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
   }
 
   if (booked && availability) {
-    const day = groupByDay([{ starts_at: booked, ends_at: booked }], availability.type.time_zone)[0];
     return (
       <div class="rounded-xl border border-accent/40 bg-accent/5 px-5 py-4 text-sm" role="status">
         <p class="font-medium text-slate-100">
-          Booked: {availability.type.title}, {day?.label} at {day?.slots[0]?.label}.
+          Booked: {availability.type.title}, {when(booked, availability.type.time_zone)}.
         </p>
-        <p class="mt-1 text-slate-400">A confirmation is on its way to {email.trim()}.</p>
+        <p class="mt-1 text-slate-400">
+          {paid && option ? `Your card was charged ${formatAmount(option.amount, option.currency)}. ` : ""}A
+          confirmation is on its way to {email.trim()}.
+        </p>
       </div>
     );
   }
@@ -192,6 +290,7 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
 
   const days = availability ? groupByDay(availability.slots, availability.type.time_zone) : [];
   const policy = availability ? policyText(availability.type) : null;
+  const prices = availability?.type.prices ?? [];
 
   return (
     <div class="space-y-5">
@@ -241,29 +340,72 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
           {startsAt && (
             <form class="space-y-3" onSubmit={submit}>
               <p class="text-sm text-slate-300">
-                {(() => {
-                  const chosen = groupByDay([{ starts_at: startsAt, ends_at: startsAt }], availability.type.time_zone)[0];
-                  return `${chosen?.label} at ${chosen?.slots[0]?.label}`;
-                })()}{" "}
-                <button type="button" class="ml-2 font-mono text-xs text-slate-500 hover:text-accent" onClick={() => setStartsAt(null)}>
+                {when(startsAt, availability.type.time_zone)}{" "}
+                <button
+                  type="button"
+                  class="ml-2 font-mono text-xs text-slate-500 hover:text-accent"
+                  onClick={() => setStartsAt(null)}
+                >
                   change
                 </button>
               </p>
-              <input class={INPUT} placeholder="Your name" value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} required />
-              <input class={INPUT} type="email" placeholder="Your email" value={email} onInput={(e) => setEmail((e.target as HTMLInputElement).value)} required />
-              <p class="text-xs text-slate-500">Payment is in cash at the start of the lesson.</p>
+              <input
+                class={INPUT}
+                placeholder="Your name"
+                value={name}
+                onInput={(e) => setName((e.target as HTMLInputElement).value)}
+                required
+              />
+              <input
+                class={INPUT}
+                type="email"
+                placeholder="Your email"
+                value={email}
+                onInput={(e) => setEmail((e.target as HTMLInputElement).value)}
+                required
+              />
+
+              {prices.length > 0 && (
+                <fieldset class="space-y-2">
+                  <legend class="mb-1 text-xs text-slate-400">Rate</legend>
+                  {prices.map((p) => (
+                    <label class="flex cursor-pointer items-center gap-3 text-sm text-slate-200">
+                      <input type="radio" name="rate" checked={option?.id === p.id} onChange={() => setOption(p)} />
+                      <span>{p.label}</span>
+                      <span class="font-mono text-accent">{formatAmount(p.amount, p.currency)}</span>
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+
+              {option && !paid && <p class="text-xs text-slate-500">Payment is in cash at the start of the lesson.</p>}
+              {paid && option && (
+                <div class="space-y-2">
+                  <div ref={cardEl}></div>
+                  {!paymentId && (
+                    <button type="button" class={SUBMIT} disabled={busy} onClick={openCard}>
+                      {busy ? "Loading…" : `Pay ${formatAmount(option.amount, option.currency)} by card →`}
+                    </button>
+                  )}
+                  {paymentId && (
+                    <p class="text-xs text-slate-500">Your card is charged only once the booking is confirmed.</p>
+                  )}
+                </div>
+              )}
               {policy && <p class="text-xs text-slate-500">{policy}</p>}
               <div ref={widgetEl}></div>
-              <button
-                type="submit"
-                disabled={busy}
-                class="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-2.5 font-mono text-sm font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-50"
-              >
-                {busy ? "Booking…" : "Book →"}
-              </button>
+              {(!paid || paymentId) && (
+                <button type="submit" disabled={busy} class={SUBMIT}>
+                  {busy ? "Booking…" : "Book →"}
+                </button>
+              )}
             </form>
           )}
-          {error && <p class="text-sm text-red-400" role="alert">{error}</p>}
+          {error && (
+            <p class="text-sm text-red-400" role="alert">
+              {error}
+            </p>
+          )}
         </div>
       )}
     </div>
