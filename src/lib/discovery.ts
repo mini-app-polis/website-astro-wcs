@@ -94,6 +94,7 @@ export type QueueStore = {
 
 export const QUEUE_KEY = "log-song-queue";
 
+/** The entries still waiting to be sent; malformed or unreadable storage reads as empty. */
 export function readQueue(store: QueueStore): Queued[] {
   try {
     const parsed = JSON.parse(store.getItem(QUEUE_KEY) ?? "[]");
@@ -105,6 +106,7 @@ export function readQueue(store: QueueStore): Queued[] {
   }
 }
 
+/** Save the entries still waiting to be sent, replacing what was stored. */
 export function writeQueue(store: QueueStore, queue: Queued[]): void {
   store.setItem(QUEUE_KEY, JSON.stringify(queue));
 }
