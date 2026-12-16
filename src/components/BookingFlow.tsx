@@ -15,11 +15,13 @@ import {
   type PriceOption,
 } from "../lib/booking";
 
-// The guided booking flow (VN-7): one question on the page, then either a
-// dialog with the chosen type's open times and a short form, booked through
-// the API, or a link to the choice's own booking page when it has no booking
-// type here yet. Closing the dialog (its close button, Escape or a click
-// outside it) starts over; it stays open while a booking is being made.
+// The guided booking flow (VN-7): one button on the page opens a dialog that
+// goes a step at a time. First where the lesson is: a choice with a booking
+// type here goes on to its open times and a short form, booked through the
+// API; one without links to its own booking page. Each step, once answered,
+// folds to one line with a way to change it. Closing the dialog (its close
+// button, Escape or a click outside it) starts over; it stays open while a
+// booking is being made.
 //
 // A type's price options are offered once a time is chosen. A free option
 // books straight away. A paid one opens a card payment first: the API holds
@@ -101,6 +103,7 @@ function when(startsAt: string, timeZone: string): string {
 }
 
 export default function BookingFlow({ apiBase, turnstileSiteKey, question, choices }: Props) {
+  const [open, setOpen] = useState(false);
   const [typeId, setTypeId] = useState<string | null>(null);
   const [availability, setAvailability] = useState<Availability | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -136,14 +139,26 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
 
   useEffect(() => {
     if (typeId) void load(typeId);
-    const dialog = dialogEl.current;
-    if (!dialog) return;
-    if (typeId && !dialog.open) dialog.showModal();
-    if (!typeId && dialog.open) dialog.close();
   }, [typeId]);
 
-  // Closing starts over: the next choice opens a fresh flow.
+  useEffect(() => {
+    const dialog = dialogEl.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  // Another place: its times and form start fresh.
+  function changePlace() {
+    setTypeId(null);
+    setStartsAt(null);
+    setError("");
+    setAvailability(null);
+  }
+
+  // Closing starts over: the next opening starts from the first step.
   function close() {
+    setOpen(false);
     setTypeId(null);
     setStartsAt(null);
     setError("");
@@ -285,10 +300,19 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
     </div>
   );
 
-  const question_ = (
+  const chosen = choices.find((c) => booksHere(c) && c.typeId === typeId);
+
+  const question_ = chosen ? (
+    <p class="text-sm text-slate-300">
+      {chosen.label}
+      <button type="button" class="ml-2 font-mono text-xs text-slate-500 hover:text-accent" onClick={changePlace}>
+        change
+      </button>
+    </p>
+  ) : (
     <div class="space-y-3">
       <p class="text-sm text-slate-300">{question}</p>
-      <div class="grid gap-3 sm:grid-cols-2">
+      <div class="grid gap-3">
         {choices.map((choice) =>
           booksHere(choice) ? (
             <button type="button" class={CARD} onClick={() => setTypeId(choice.typeId)}>
@@ -429,7 +453,9 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
 
   return (
     <div>
-      {question_}
+      <button type="button" class={SUBMIT} onClick={() => setOpen(true)}>
+        Book a lesson →
+      </button>
       <dialog
         ref={dialogEl}
         aria-label="Book a lesson"
@@ -443,7 +469,8 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
           if (e.target === dialogEl.current && !busy) dialogEl.current?.close();
         }}
       >
-        <div class="mb-4 flex justify-end">
+        <div class="mb-4 flex items-center justify-between">
+          <p class="font-serif text-lg font-black italic">Book a lesson</p>
           <button
             type="button"
             aria-label="Close"
@@ -454,7 +481,12 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
             ✕
           </button>
         </div>
-        {typeId && (confirmation || flow)}
+        {confirmation || (
+          <div class="space-y-5">
+            {question_}
+            {typeId && flow}
+          </div>
+        )}
       </dialog>
     </div>
   );
