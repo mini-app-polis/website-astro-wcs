@@ -183,12 +183,21 @@ test("GET /v1/stats/summaries/{year} — a year without sets is a 404, which the
   expectError(await call(path), path, 404);
 });
 
-test("GET /v1/spotify/playlists — Spotify page", async (t) => {
+test("GET /v1/spotify/playlists — Spotify page and the set page's Spotify link", async (t) => {
   const path = "/v1/spotify/playlists";
   expectRows(t, expectData(await call(path), path), {
     name: "string",
     url: "string",
     tracks_total: "number",
+  }, path);
+});
+
+// pages/sets/detail.astro links a set's TIDAL playlist by name and url.
+test("GET /v1/tidal/playlists — the set page's TIDAL link", async (t) => {
+  const path = "/v1/tidal/playlists";
+  expectRows(t, expectData(await call(path), path), {
+    name: "string",
+    url: "string",
   }, path);
 });
 

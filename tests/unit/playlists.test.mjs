@@ -1,0 +1,38 @@
+// A set's playlist links: matched by name, scheme-checked. Runs on Node's
+// built-in type stripping (Node >= 22.18).
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { playlistUrl, setPlaylistName } from "../../src/lib/playlists.ts";
+
+test("setPlaylistName is the source_file without .csv", () => {
+  assert.equal(
+    setPlaylistName({ source_file: "2026-12-12 Social.csv", set_date: "2026-12-12", venue: "X" }),
+    "2026-12-12 Social",
+  );
+  assert.equal(setPlaylistName({ source_file: "2026-03-01 St. Paul Swing" }), "2026-03-01 St. Paul Swing");
+});
+
+test("setPlaylistName falls back to date and venue", () => {
+  assert.equal(
+    setPlaylistName({ source_file: null, set_date: "2026-12-12T00:00:00Z", venue: " Social " }),
+    "2026-12-12 Social",
+  );
+  assert.equal(setPlaylistName({ source_file: "", set_date: "", venue: "Social" }), null);
+});
+
+test("playlistUrl finds the playlist of that exact name", () => {
+  const rows = [
+    { name: "2026-12-12 Social Extended", url: "https://tidal.com/playlist/wrong" },
+    { name: "2026-12-12 Social", url: "https://tidal.com/playlist/p1" },
+  ];
+  assert.equal(playlistUrl(rows, "2026-12-12 Social"), "https://tidal.com/playlist/p1");
+  assert.equal(playlistUrl(rows, "2026-12-13 Social"), null);
+});
+
+test("playlistUrl refuses an unsafe URL and bad input", () => {
+  assert.equal(playlistUrl([{ name: "A", url: "javascript:alert(1)" }], "A"), null);
+  assert.equal(playlistUrl(null, "A"), null);
+  assert.equal(playlistUrl([{ name: "A", url: "https://x.example" }], null), null);
+  assert.equal(playlistUrl([null, { name: 1 }], "A"), null);
+});
