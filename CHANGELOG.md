@@ -1,3 +1,10 @@
+# [2.25.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.24.0...v2.25.0) (2026-12-16)
+
+
+### Features
+
+* **discovery:** owner pages for the discovery lists and an installable Log song share target ([3f986e1](https://github.com/mini-app-polis/website-astro-wcs/commit/3f986e136771d59f8ea2ddcca897665cde2ecc23))
+
 # [2.24.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.23.0...v2.24.0) (2026-12-16)
 
 
