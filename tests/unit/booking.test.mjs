@@ -86,9 +86,17 @@ test("the request trims what was typed and sends the option only when there is o
   assert.equal("payment_intent_id" in bookingBody(base), false);
 });
 
+test("the request sends the address trimmed, and only when one was given", () => {
+  const base = { startsAt: "2026-12-18T15:00:00Z", name: "Ann", email: "a@b.co", turnstileToken: "tok" };
+  assert.equal(bookingBody({ ...base, address: "  12 Main St  " }).address, "12 Main St");
+  assert.equal("address" in bookingBody(base), false);
+  assert.equal("address" in bookingBody({ ...base, address: "   " }), false);
+});
+
 test("a refusal tells the visitor what to do", () => {
   assert.match(bookingError(409, "slot_taken"), /just taken/);
   assert.match(bookingError(400, "challenge_failed"), /spam check/);
+  assert.match(bookingError(422, "address_required"), /where the lesson is/);
   assert.match(bookingError(422, "validation_error"), /name, email/);
   assert.match(bookingError(502, "booking_failed"), /contact page/);
   assert.match(bookingError(402, "payment_not_authorized"), /card was not approved/);

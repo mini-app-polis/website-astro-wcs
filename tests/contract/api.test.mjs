@@ -315,7 +315,7 @@ test("POST /v1/discovery/songs/{id}/skip without a token refuses with 401", asyn
 // token. Without a token the API must refuse before asking YouCanBookMe to
 // book anything, which also proves it still takes the fields the form sends.
 // The booking types the lessons page books right here.
-for (const typeId of ["wcs-you-come-to-me", "wcs-convention"]) {
+for (const typeId of ["wcs-you-come-to-me", "wcs-convention", "wcs-i-come-to-you", "wcs-swingesota", "wcs-swingesota-25"]) {
 test(`GET /v1/booking/types/${typeId}/availability — the booking flow's open times`, async () => {
   const path = `/v1/booking/types/${typeId}/availability`;
   const res = await call(path);
