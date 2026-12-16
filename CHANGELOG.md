@@ -1,3 +1,10 @@
+# [2.24.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.23.0...v2.24.0) (2026-12-16)
+
+
+### Features
+
+* show SwingStation totals on the sets page and link each set's SwingStation page ([b58669d](https://github.com/mini-app-polis/website-astro-wcs/commit/b58669d1b25fa83f42f1bdc26b0a8d26de5baaf5))
+
 # [2.23.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.22.2...v2.23.0) (2026-12-16)
 
 
