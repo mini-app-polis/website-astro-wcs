@@ -1,3 +1,15 @@
+# [2.23.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.22.2...v2.23.0) (2026-12-16)
+
+
+### Bug Fixes
+
+* **deps:** bump semver to 6.3.2 and 7.8.6 for GHSA-rfgr-cjwv-66j6 ([cbbb367](https://github.com/mini-app-polis/website-astro-wcs/commit/cbbb3675d581bf7faddc9131bb1ed4ddf53d26ea))
+
+
+### Features
+
+* link each set's Spotify and TIDAL playlists on its set page ([9e48ace](https://github.com/mini-app-polis/website-astro-wcs/commit/9e48acebabca7c5ad84daf55d4d34681c21c8480))
+
 ## [2.22.2](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.22.1...v2.22.2) (2026-12-14)
 
 
