@@ -1,3 +1,10 @@
+# [2.29.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.28.0...v2.29.0) (2026-12-16)
+
+
+### Features
+
+* **booking:** book I come to you and SWINGesota lessons on the lessons page ([9a1bd1e](https://github.com/mini-app-polis/website-astro-wcs/commit/9a1bd1e68451a03db0c8730568365ae76f3e152d))
+
 # [2.28.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.27.0...v2.28.0) (2026-12-16)
 
 
