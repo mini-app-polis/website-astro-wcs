@@ -25,6 +25,11 @@ const apiBase = getApiBase();
 
     <p class="font-mono text-sm text-slate-400" data-set-date></p>
 
+    <!-- The set's playlists on Spotify and TIDAL, where each has one. -->
+    <p data-set-listen class="hidden flex-wrap items-center gap-3 text-sm text-slate-400">
+      <span>Listen on</span>
+    </p>
+
     <div data-set-loading class="text-sm text-slate-500">Loading…</div>
     <div data-set-error class="hidden text-sm text-slate-500"></div>
 
@@ -35,6 +40,8 @@ const apiBase = getApiBase();
 </Page>
 
 <script type="module">
+  import { playlistUrl, setPlaylistName } from "../../lib/playlists";
+
   const root = document.querySelector("[data-set-detail]");
   const base = (root?.dataset.apiBase ?? "").replace(/\/$/, "");
   const id = new URLSearchParams(location.search).get("id") ?? "";
@@ -44,6 +51,42 @@ const apiBase = getApiBase();
   const errorEl = root.querySelector("[data-set-error]");
   const bodyEl = root.querySelector("[data-set-body]");
   const dateEl = root.querySelector("[data-set-date]");
+  const listenEl = root.querySelector("[data-set-listen]");
+
+  /** A service's playlist rows, or [] when the API cannot say. */
+  async function playlists(service) {
+    try {
+      const res = await fetch(`${base}/v1/${service}/playlists`);
+      if (!res.ok) return [];
+      return (await res.json())?.data ?? [];
+    } catch {
+      return [];
+    }
+  }
+
+  /** Links to the set's playlists, Spotify's first; nothing when neither has one. */
+  async function renderListen(set) {
+    const name = setPlaylistName(set);
+    if (!name || !listenEl) return;
+    const [spotify, tidal] = await Promise.all([playlists("spotify"), playlists("tidal")]);
+    const links = [
+      ["Spotify", playlistUrl(spotify, name)],
+      ["TIDAL", playlistUrl(tidal, name)],
+    ].filter(([, url]) => url);
+    for (const [label, url] of links) {
+      const a = document.createElement("a");
+      a.href = url;
+      a.target = "_blank";
+      a.rel = "noreferrer";
+      a.className = "font-mono font-semibold text-accent hover:opacity-80";
+      a.textContent = `${label} ↗`;
+      listenEl.append(a);
+    }
+    if (links.length > 0) {
+      listenEl.classList.remove("hidden");
+      listenEl.classList.add("flex");
+    }
+  }
 
   const dateFmt = new Intl.DateTimeFormat("en-US", {
     month: "long",
@@ -120,6 +163,8 @@ const apiBase = getApiBase();
       renderTracks(set.tracks ?? []);
       loadingEl.classList.add("hidden");
       bodyEl.classList.remove("hidden");
+      // After the tracks: the links never hold up the set itself.
+      renderListen(set);
     } catch {
       fail("Could not load this set.");
     }

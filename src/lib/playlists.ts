@@ -1,0 +1,42 @@
+import { safeUrl } from "./url.ts";
+
+/**
+ * A set's playlists on each service. music-history-cog names every set's
+ * playlist after the set ("YYYY-MM-DD Venue", the set's source_file), on
+ * Spotify and on TIDAL alike, and the API lists each service's playlists
+ * (/v1/spotify/playlists, /v1/tidal/playlists). A set has a link on a
+ * service only when that service has a playlist of its name with a usable
+ * URL.
+ */
+
+export interface PlaylistRow {
+  name?: unknown;
+  url?: unknown;
+}
+
+export interface SetLike {
+  source_file?: string | null;
+  set_date?: string | null;
+  venue?: string | null;
+}
+
+/** The name a set's playlists go by: its source_file, else "date venue". */
+export function setPlaylistName(set: SetLike): string | null {
+  const fromFile = (set.source_file ?? "").trim().replace(/\.csv$/i, "");
+  if (fromFile) return fromFile;
+  const date = (set.set_date ?? "").slice(0, 10);
+  const venue = (set.venue ?? "").trim();
+  return date && venue ? `${date} ${venue}` : null;
+}
+
+/** The URL of the playlist named ``name`` among ``rows``, or null. */
+export function playlistUrl(rows: unknown, name: string | null): string | null {
+  if (!name || !Array.isArray(rows)) return null;
+  for (const row of rows as PlaylistRow[]) {
+    if (row && typeof row.name === "string" && row.name.trim() === name) {
+      const url = safeUrl(row.url);
+      if (url) return url;
+    }
+  }
+  return null;
+}
