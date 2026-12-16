@@ -1,3 +1,10 @@
+# [2.31.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.30.0...v2.31.0) (2026-12-16)
+
+
+### Features
+
+* **booking:** one booking button that walks place, time and details in the dialog ([285f6d9](https://github.com/mini-app-polis/website-astro-wcs/commit/285f6d94a0346af1d5c61e9655213b61d33aff31))
+
 # [2.30.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.29.0...v2.30.0) (2026-12-16)
 
 
