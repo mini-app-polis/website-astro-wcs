@@ -1,3 +1,10 @@
+# [2.28.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.27.0...v2.28.0) (2026-12-16)
+
+
+### Features
+
+* **booking:** book convention lessons on the lessons page ([6ab7c62](https://github.com/mini-app-polis/website-astro-wcs/commit/6ab7c62c2038711171f8e6b6e070538803476916))
+
 # [2.27.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.26.0...v2.27.0) (2026-12-16)
 
 
