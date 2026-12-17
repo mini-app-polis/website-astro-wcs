@@ -1,3 +1,11 @@
+# [2.32.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.31.0...v2.32.0) (2026-12-17)
+
+
+### Features
+
+* **booking:** offer a place's lengths after the time, from one calendar of all their open times ([67e64fa](https://github.com/mini-app-polis/website-astro-wcs/commit/67e64fa0003cd79425a4048358e7616c76ad1043))
+* **booking:** pick a day on a month calendar, then its times, in the visitor's chosen time zone ([b341642](https://github.com/mini-app-polis/website-astro-wcs/commit/b341642b371cbc361f4e554882d9752efafb555f))
+
 # [2.31.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.30.0...v2.31.0) (2026-12-16)
 
 
