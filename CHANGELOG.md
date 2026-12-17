@@ -1,3 +1,10 @@
+# [2.34.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.33.0...v2.34.0) (2026-12-17)
+
+
+### Features
+
+* replace the Spotify page with a Listen page for Spotify, TIDAL and SwingStation ([1ae69ef](https://github.com/mini-app-polis/website-astro-wcs/commit/1ae69eff1aed429a6607f85048d0070a1e51c011))
+
 # [2.33.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.32.0...v2.33.0) (2026-12-17)
 
 
