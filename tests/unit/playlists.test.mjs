@@ -84,3 +84,11 @@ test("setListenLinks is empty with no service, and drops unsafe URLs", () => {
     [],
   );
 });
+
+test("playlistUrl finds a service's Radio playlist for the Listen page", () => {
+  const rows = [
+    { name: "2026-12-12 Social", url: "https://tidal.com/playlist/p1" },
+    { name: "Radio", url: "https://tidal.com/playlist/radio" },
+  ];
+  assert.equal(playlistUrl(rows, "Radio"), "https://tidal.com/playlist/radio");
+});

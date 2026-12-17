@@ -25,6 +25,7 @@ export default defineConfig({
   output: "static",
   redirects: {
     "/book-now": "/booking/lessons",
+    "/spotify": "/listen",
   },
   integrations: [requireEnv(["PUBLIC_API_URL", "PUBLIC_TURNSTILE_SITE_KEY"]), clerk(), preact()],
   vite: {

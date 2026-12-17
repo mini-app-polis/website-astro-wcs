@@ -1,0 +1,90 @@
+---
+import Page from "../../layouts/Page.astro";
+
+// The DJ's profile on each service, where there is one to link.
+const SPOTIFY_PROFILE = "https://open.spotify.com/user/31oya3ie2f5wwlqt6tnfurou6zzq";
+---
+
+<Page title="Listen" subtitle="The music on Spotify, TIDAL and SwingStation">
+  <div class="space-y-6" data-listen>
+    <div class="grid gap-4 md:grid-cols-3">
+      <section class="rounded-2xl border border-white/[0.07] bg-surface p-5">
+        <h2 class="font-serif text-xl font-black italic tracking-tight">Spotify</h2>
+        <p class="mt-1 text-sm text-slate-400">Every set as a playlist, and a radio of the newest 200 tracks.</p>
+        <div class="mt-4 flex flex-wrap gap-3 text-sm">
+          <a
+            href={SPOTIFY_PROFILE}
+            target="_blank"
+            rel="noreferrer"
+            class="font-mono font-semibold text-accent hover:opacity-80"
+          >Profile ↗</a>
+          <a data-radio="spotify" target="_blank" rel="noreferrer" class="hidden font-mono font-semibold text-accent hover:opacity-80">Radio ↗</a>
+        </div>
+      </section>
+
+      <section class="rounded-2xl border border-white/[0.07] bg-surface p-5">
+        <h2 class="font-serif text-xl font-black italic tracking-tight">TIDAL</h2>
+        <p class="mt-1 text-sm text-slate-400">Every set as a playlist, and a radio of the newest 200 tracks.</p>
+        <div class="mt-4 flex flex-wrap gap-3 text-sm">
+          <a data-radio="tidal" target="_blank" rel="noreferrer" class="hidden font-mono font-semibold text-accent hover:opacity-80">Radio ↗</a>
+        </div>
+      </section>
+
+      <section class="rounded-2xl border border-white/[0.07] bg-surface p-5">
+        <h2 class="font-serif text-xl font-black italic tracking-tight">SwingStation</h2>
+        <p class="mt-1 text-sm text-slate-400">Every set published as a social, with its start time and venue.</p>
+        <p data-swingstation-line class="mt-4 hidden font-mono text-sm text-slate-400"></p>
+      </section>
+    </div>
+
+    <a
+      href="/sets"
+      class="group flex flex-wrap items-baseline justify-between gap-3 rounded-2xl border border-white/[0.07] bg-surface px-5 py-4 transition-colors hover:border-accent/60 hover:bg-surface2"
+    >
+      <span class="text-sm text-slate-300">Each set's own playlists are linked on it in the full history</span>
+      <span class="font-mono text-sm text-accent transition-transform group-hover:translate-x-0.5">Full History →</span>
+    </a>
+
+    <p class="max-w-xl text-sm italic leading-relaxed text-slate-500">
+      Disclaimer: I personally do not endorse or actively support these platforms.
+      This page exists solely as a tool to help dancers discover music and find songs
+      that support their growth and creativity within the dance community.
+    </p>
+  </div>
+
+  <script type="module">
+    import { playlistUrl, swingStationLine } from "../../lib/playlists";
+
+    const BASE = String(document.documentElement.dataset.apiUrl || "").replace(/\/$/, "");
+
+    async function data(path) {
+      if (!BASE) return null;
+      try {
+        const res = await fetch(`${BASE}${path}`, { cache: "no-store" });
+        if (!res.ok) return null;
+        return (await res.json())?.data ?? null;
+      } catch {
+        return null;
+      }
+    }
+
+    // Each service's radio playlist is the one named "Radio".
+    for (const service of ["spotify", "tidal"]) {
+      data(`/v1/${service}/playlists`).then((rows) => {
+        const url = playlistUrl(rows, "Radio");
+        const link = document.querySelector(`[data-radio="${service}"]`);
+        if (!url || !link) return;
+        link.href = url;
+        link.classList.remove("hidden");
+      });
+    }
+
+    data("/v1/swingstation/stats").then((stats) => {
+      const line = swingStationLine(stats?.totals);
+      const el = document.querySelector("[data-swingstation-line]");
+      if (!line || !el) return;
+      el.textContent = line;
+      el.classList.remove("hidden");
+    });
+  </script>
+</Page>

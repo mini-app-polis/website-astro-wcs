@@ -190,7 +190,7 @@ test("GET /v1/stats/summaries/{year} — a year without sets is a 404, which the
   expectError(await call(path), path, 404);
 });
 
-test("GET /v1/spotify/playlists — Spotify page and the set page's Spotify link", async (t) => {
+test("GET /v1/spotify/playlists — the Listen page's radio and the set page's Spotify link", async (t) => {
   const path = "/v1/spotify/playlists";
   expectRows(t, expectData(await call(path), path), {
     name: "string",
@@ -199,7 +199,8 @@ test("GET /v1/spotify/playlists — Spotify page and the set page's Spotify link
   }, path);
 });
 
-// pages/sets/detail.astro and SetsList.astro link a set's TIDAL playlist by name and url.
+// pages/sets/detail.astro and SetsList.astro link a set's TIDAL playlist by name and
+// url, and pages/listen links the one named Radio.
 test("GET /v1/tidal/playlists — the set page's and set list's TIDAL link", async (t) => {
   const path = "/v1/tidal/playlists";
   expectRows(t, expectData(await call(path), path), {
