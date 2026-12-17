@@ -42,6 +42,38 @@ export function playlistUrl(rows: unknown, name: string | null): string | null {
 }
 
 
+export interface ListenableSet extends SetLike {
+  spotify_playlist_url?: unknown;
+  swingstation_url?: unknown;
+}
+
+export interface ListenLink {
+  label: "Spotify" | "TIDAL" | "SwingStation";
+  url: string;
+}
+
+/**
+ * A set's links to each service that has it, Spotify first: the set's own
+ * Spotify playlist URL, else the Spotify playlist of its name; the TIDAL
+ * playlist of its name; its SwingStation page. Empty when none has it.
+ * The set page and the set list both show these.
+ */
+export function setListenLinks(
+  set: ListenableSet,
+  spotifyRows: unknown,
+  tidalRows: unknown,
+): ListenLink[] {
+  const name = setPlaylistName(set);
+  const links: [ListenLink["label"], string | null][] = [
+    ["Spotify", safeUrl(set.spotify_playlist_url) ?? playlistUrl(spotifyRows, name)],
+    ["TIDAL", playlistUrl(tidalRows, name)],
+    ["SwingStation", safeUrl(set.swingstation_url)],
+  ];
+  return links
+    .filter((link): link is [ListenLink["label"], string] => link[1] !== null)
+    .map(([label, url]) => ({ label, url }));
+}
+
 export interface SwingStationTotals {
   plays?: unknown;
   likes?: unknown;

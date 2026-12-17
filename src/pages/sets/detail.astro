@@ -40,8 +40,7 @@ const apiBase = getApiBase();
 </Page>
 
 <script type="module">
-  import { playlistUrl, setPlaylistName } from "../../lib/playlists";
-  import { safeUrl } from "../../lib/url";
+  import { setListenLinks } from "../../lib/playlists";
 
   const root = document.querySelector("[data-set-detail]");
   const base = (root?.dataset.apiBase ?? "").replace(/\/$/, "");
@@ -67,15 +66,10 @@ const apiBase = getApiBase();
 
   /** Links to the set's playlists, Spotify's first; nothing when neither has one. */
   async function renderListen(set) {
-    const name = setPlaylistName(set);
-    if (!name || !listenEl) return;
+    if (!listenEl) return;
     const [spotify, tidal] = await Promise.all([playlists("spotify"), playlists("tidal")]);
-    const links = [
-      ["Spotify", set.spotify_playlist_url ? safeUrl(set.spotify_playlist_url) : playlistUrl(spotify, name)],
-      ["TIDAL", playlistUrl(tidal, name)],
-      ["SwingStation", safeUrl(set.swingstation_url)],
-    ].filter(([, url]) => url);
-    for (const [label, url] of links) {
+    const links = setListenLinks(set, spotify, tidal);
+    for (const { label, url } of links) {
       const a = document.createElement("a");
       a.href = url;
       a.target = "_blank";
