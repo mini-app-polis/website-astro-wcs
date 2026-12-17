@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { playlistUrl, setPlaylistName, swingStationLine } from "../../src/lib/playlists.ts";
+import { playlistUrl, setListenLinks, setPlaylistName, swingStationLine } from "../../src/lib/playlists.ts";
 
 test("setPlaylistName is the source_file without .csv", () => {
   assert.equal(
@@ -48,4 +48,39 @@ test("swingStationLine shows the counts there are, in words", () => {
 test("swingStationLine is null with nothing to show", () => {
   assert.equal(swingStationLine(null), null);
   assert.equal(swingStationLine({ plays: 0, likes: "5" }), null);
+});
+
+test("setListenLinks gives each service that has the set, Spotify first", () => {
+  const set = {
+    source_file: "2026-12-12 Social.csv",
+    spotify_playlist_url: "https://open.spotify.com/playlist/own",
+    swingstation_url: "https://swingstation.app/sets/1",
+  };
+  const spotify = [{ name: "2026-12-12 Social", url: "https://open.spotify.com/playlist/byname" }];
+  const tidal = [{ name: "2026-12-12 Social", url: "https://tidal.com/playlist/t1" }];
+  assert.deepEqual(setListenLinks(set, spotify, tidal), [
+    { label: "Spotify", url: "https://open.spotify.com/playlist/own" },
+    { label: "TIDAL", url: "https://tidal.com/playlist/t1" },
+    { label: "SwingStation", url: "https://swingstation.app/sets/1" },
+  ]);
+});
+
+test("setListenLinks falls back to the Spotify playlist of the set's name", () => {
+  const set = { source_file: "2026-12-12 Social.csv", spotify_playlist_url: null };
+  const spotify = [{ name: "2026-12-12 Social", url: "https://open.spotify.com/playlist/byname" }];
+  assert.deepEqual(setListenLinks(set, spotify, []), [
+    { label: "Spotify", url: "https://open.spotify.com/playlist/byname" },
+  ]);
+});
+
+test("setListenLinks is empty with no service, and drops unsafe URLs", () => {
+  assert.deepEqual(setListenLinks({ source_file: "2026-12-12 Social" }, null, undefined), []);
+  assert.deepEqual(
+    setListenLinks(
+      { source_file: "A", spotify_playlist_url: "javascript:alert(1)", swingstation_url: "ftp://x" },
+      [],
+      [],
+    ),
+    [],
+  );
 });

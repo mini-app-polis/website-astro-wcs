@@ -19,8 +19,8 @@ const SET = {
   "track_count?": "number",
 };
 
-// pages/sets/detail.astro links a set's own Spotify playlist and SwingStation
-// page when the API has them.
+// pages/sets/detail.astro and SetsList.astro link a set's own Spotify
+// playlist and SwingStation page when the API has them.
 const SET_LINKS = {
   "spotify_playlist_url?": "string|null",
   "swingstation_url?": "string|null",
@@ -87,7 +87,7 @@ test("GET /v1/live-plays/recent — LiveHistory", async (t) => {
 
 test("GET /v1/sets — SetsList pages with limit, offset and year", async (t) => {
   const path = "/v1/sets?limit=5&offset=0";
-  const rows = expectRows(t, expectData(await call(path), path), SET, path);
+  const rows = expectRows(t, expectData(await call(path), path), { ...SET, ...SET_LINKS }, path);
   assert.ok(rows.length <= 5, `${path} ignored limit (${rows.length} rows)`);
 
   if (rows.length > 0) {
@@ -199,8 +199,8 @@ test("GET /v1/spotify/playlists — Spotify page and the set page's Spotify link
   }, path);
 });
 
-// pages/sets/detail.astro links a set's TIDAL playlist by name and url.
-test("GET /v1/tidal/playlists — the set page's TIDAL link", async (t) => {
+// pages/sets/detail.astro and SetsList.astro link a set's TIDAL playlist by name and url.
+test("GET /v1/tidal/playlists — the set page's and set list's TIDAL link", async (t) => {
   const path = "/v1/tidal/playlists";
   expectRows(t, expectData(await call(path), path), {
     name: "string",

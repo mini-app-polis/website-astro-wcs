@@ -61,6 +61,8 @@ const {
   </div>
 
   <script type="module">
+    import { setListenLinks } from "../lib/playlists";
+
     async function fetchSets(params = {}) {
       const BASE = document.documentElement.dataset.apiUrl || "";
       if (!BASE) return null;
@@ -91,10 +93,13 @@ const {
     const loadMoreBtn = root.querySelector("#setsLoadMore");
     if (!listEl || !statusText || !loadMoreBtn) throw new Error("SetsList: required elements missing");
 
+    // set_date is a calendar date; formatted in UTC so it is not shown a
+    // day early west of Greenwich, as the set page does.
     const dateFmt = new Intl.DateTimeFormat("en-US", {
       month: "short",
       day: "numeric",
       year: "numeric",
+      timeZone: "UTC",
     });
 
     // The year buttons are rendered when the site is built. A year that has
@@ -137,13 +142,36 @@ const {
       });
     }
 
+    // Each service's playlists, for the TIDAL link and a Spotify link the
+    // set itself does not carry. Fetched once; until they arrive (or if
+    // they never do) a row shows the links its own fields give.
+    async function fetchPlaylists(service) {
+      const BASE = document.documentElement.dataset.apiUrl || "";
+      if (!BASE) return [];
+      try {
+        const res = await fetch(
+          `${String(BASE).replace(/\/$/, "")}/v1/${service}/playlists`,
+        );
+        if (!res.ok) return [];
+        return (await res.json())?.data ?? [];
+      } catch {
+        return [];
+      }
+    }
+    let playlists = { spotify: [], tidal: [] };
+
     function renderSets(nextItems) {
       listEl.innerHTML = "";
       for (const s of nextItems) {
-        const a = document.createElement("a");
-        a.href = `/sets/detail?id=${encodeURIComponent(s.id)}`;
+        // A div, not a link: the row's own link covers it (after:inset-0),
+        // and the service links sit above that, since links cannot nest.
+        const a = document.createElement("div");
         a.className =
-          "group grid grid-cols-[1fr_auto] items-center gap-4 rounded-xl border border-white/[0.07] bg-surface px-4 py-3 transition-colors hover:border-white/15 hover:bg-surface2";
+          "group relative grid grid-cols-[1fr_auto] items-center gap-4 rounded-xl border border-white/[0.07] bg-surface px-4 py-3 transition-colors hover:border-white/15 hover:bg-surface2";
+
+        const open = document.createElement("a");
+        open.href = `/sets/detail?id=${encodeURIComponent(s.id)}`;
+        open.className = "after:absolute after:inset-0 after:rounded-xl";
 
         const left = document.createElement("div");
         left.className = "min-w-0";
@@ -160,8 +188,25 @@ const {
         venue.textContent = s.venue;
 
         row.appendChild(date);
-        row.appendChild(venue);
+        open.appendChild(venue);
+        row.appendChild(open);
         left.appendChild(row);
+
+        const links = setListenLinks(s, playlists.spotify, playlists.tidal);
+        if (links.length > 0) {
+          const listen = document.createElement("div");
+          listen.className = "relative z-10 mt-1 flex flex-wrap gap-3 text-xs";
+          for (const { label, url } of links) {
+            const link = document.createElement("a");
+            link.href = url;
+            link.target = "_blank";
+            link.rel = "noreferrer";
+            link.className = "font-mono font-semibold text-accent hover:opacity-80";
+            link.textContent = `${label} ↗`;
+            listen.appendChild(link);
+          }
+          left.appendChild(listen);
+        }
 
         const right = document.createElement("div");
         right.className = "font-mono text-sm";
@@ -272,6 +317,12 @@ const {
     setYear(Number.isNaN(selectedYear) ? "all" : selectedYear);
     loadSummary(selectedYear);
     load(true);
+    Promise.all([fetchPlaylists("spotify"), fetchPlaylists("tidal")]).then(
+      ([spotify, tidal]) => {
+        playlists = { spotify, tidal };
+        if (items.length > 0) renderSets(items);
+      },
+    );
 
     root.addEventListener("click", (e) => {
       const btn = e.target?.closest?.("button[data-year]");
