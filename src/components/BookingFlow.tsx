@@ -4,10 +4,12 @@ import {
   book,
   bookingBody,
   booksHere,
+  choiceLengths,
   defaultOption,
   fetchAvailability,
   formatAmount,
   groupByDay,
+  mergeAvailability,
   monthLabel,
   monthOf,
   monthWeeks,
@@ -30,6 +32,10 @@ import {
 // folds to one line with a way to change it. Closing the dialog (its close
 // button, Escape or a click outside it) starts over; it stays open while a
 // booking is being made.
+//
+// A place may offer more than one length (each its own booking type): their
+// open times show as one calendar, and once a time is chosen the visitor
+// picks among the lengths open then. A place with one length skips that.
 //
 // A type's price options are offered once a time is chosen. A free option
 // books straight away. A paid one opens a card payment first: the API holds
@@ -119,8 +125,10 @@ function loadScript<T>(src: string, ready: () => T | undefined): Promise<T> {
 
 export default function BookingFlow({ apiBase, turnstileSiteKey, question, choices }: Props) {
   const [open, setOpen] = useState(false);
-  const [typeId, setTypeId] = useState<string | null>(null);
-  const [availability, setAvailability] = useState<Availability | null>(null);
+  const [placeIndex, setPlaceIndex] = useState<number | null>(null);
+  const [availabilities, setAvailabilities] = useState<Availability[] | null>(null);
+  // The length chosen for the time; unset, the first open then.
+  const [lengthId, setLengthId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState("");
   const [startsAt, setStartsAt] = useState<string | null>(null);
   // The visitor's pick of time zone, day and month shown; unset, their own
@@ -145,21 +153,40 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
 
   const paid = !!option && option.amount > 0;
 
-  async function load(id: string) {
+  const place = placeIndex === null ? undefined : choices[placeIndex];
+  const chosen = place && booksHere(place) ? place : undefined;
+  const lengths = chosen ? choiceLengths(chosen) : [];
+  const merged = availabilities ? mergeAvailability(availabilities) : null;
+  const openTypes = startsAt && merged ? (merged.openAt.get(startsAt) ?? []) : [];
+  const typeId = (lengthId && openTypes.includes(lengthId) ? lengthId : openTypes[0]) ?? lengths[0]?.typeId ?? null;
+  const availability = availabilities
+    ? (availabilities.find((a) => a.type.id === typeId) ?? availabilities[0] ?? null)
+    : null;
+
+  async function load() {
+    if (!chosen) return;
     setLoadError("");
-    setAvailability(null);
+    setAvailabilities(null);
     try {
-      const got = await fetchAvailability(apiBase, id);
-      setAvailability(got);
-      setOption(defaultOption(got.type));
+      setAvailabilities(await Promise.all(lengths.map((l) => fetchAvailability(apiBase, l.typeId))));
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : String(e));
     }
   }
 
   useEffect(() => {
-    if (typeId) void load(typeId);
-  }, [typeId]);
+    void load();
+  }, [placeIndex]);
+
+  // Each length has its own rates: another length starts from its first.
+  useEffect(() => {
+    setOption(availability ? defaultOption(availability.type) : undefined);
+  }, [availability?.type.id]);
+
+  function pickTime(at: string | null) {
+    setStartsAt(at);
+    setLengthId(null);
+  }
 
   useEffect(() => {
     const dialog = dialogEl.current;
@@ -170,24 +197,24 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
 
   // Another place: its times and form start fresh.
   function changePlace() {
-    setTypeId(null);
-    setStartsAt(null);
+    setPlaceIndex(null);
+    pickTime(null);
     setDayKey(null);
     setMonth(null);
     setError("");
-    setAvailability(null);
+    setAvailabilities(null);
   }
 
   // Closing starts over: the next opening starts from the first step.
   function close() {
     setOpen(false);
-    setTypeId(null);
-    setStartsAt(null);
+    setPlaceIndex(null);
+    pickTime(null);
     setDayKey(null);
     setMonth(null);
     setError("");
     setBooked(null);
-    setAvailability(null);
+    setAvailabilities(null);
   }
 
   // The challenge belongs to the form for one time: shown with it, removed with it.
@@ -220,7 +247,7 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
     setPaymentId(null);
   }
 
-  useEffect(() => dropPayment, [startsAt, option?.id]);
+  useEffect(() => dropPayment, [startsAt, typeId, option?.id]);
 
   function resetChallenge() {
     setToken("");
@@ -307,10 +334,10 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
     resetChallenge();
     if (paid) dropPayment();
     if (result.status === 409) {
-      setStartsAt(null);
+      pickTime(null);
       setDayKey(null);
       setMonth(null);
-      void load(typeId);
+      void load();
     }
   }
 
@@ -332,8 +359,6 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
     </div>
   );
 
-  const chosen = choices.find((c) => booksHere(c) && c.typeId === typeId);
-
   const question_ = chosen ? (
     <p class="text-sm text-slate-300">
       {chosen.label}
@@ -345,9 +370,9 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
     <div class="space-y-3">
       <p class="text-sm text-slate-300">{question}</p>
       <div class="grid gap-3">
-        {choices.map((choice) =>
+        {choices.map((choice, i) =>
           booksHere(choice) ? (
-            <button type="button" class={CARD} onClick={() => setTypeId(choice.typeId)}>
+            <button type="button" class={CARD} onClick={() => setPlaceIndex(i)}>
               {choice.label}
               {choice.detail && <span class="mt-1 block text-xs font-light text-slate-400">{choice.detail}</span>}
             </button>
@@ -362,7 +387,7 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
     </div>
   );
 
-  const days = availability ? groupByDay(availability.slots, timeZone) : [];
+  const days = merged ? groupByDay(merged.slots, timeZone) : [];
   const day = days.find((d) => d.key === dayKey) ?? days[0];
   const shown = month ?? (day ? monthOf(day.key) : null);
   const firstMonth = days.length ? monthOf(days[0].key) : null;
@@ -436,7 +461,7 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
         <p class="font-mono text-xs uppercase tracking-widest text-slate-500">{day.label}</p>
         <div class="grid max-h-72 gap-2 overflow-y-auto">
           {day.slots.map((slot) => (
-            <button type="button" class={TIME} onClick={() => setStartsAt(slot.starts_at)}>
+            <button type="button" class={TIME} onClick={() => pickTime(slot.starts_at)}>
               {slot.label}
             </button>
           ))}
@@ -455,10 +480,18 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
       {availability && (
         <div class="space-y-4">
           <div>
-            <p class="text-sm font-medium text-slate-100">{availability.type.title}</p>
-            <p class="text-xs text-slate-400">
-              {availability.type.duration_minutes} minutes with {availability.type.person}
-            </p>
+            {lengths.length > 1 ? (
+              <p class="text-xs text-slate-400">
+                {lengths.map((l) => l.label).join(" or ")} with {availability.type.person}
+              </p>
+            ) : (
+              <>
+                <p class="text-sm font-medium text-slate-100">{availability.type.title}</p>
+                <p class="text-xs text-slate-400">
+                  {availability.type.duration_minutes} minutes with {availability.type.person}
+                </p>
+              </>
+            )}
           </div>
 
           <div>
@@ -490,11 +523,29 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
                 <button
                   type="button"
                   class="ml-2 font-mono text-xs text-slate-500 hover:text-accent"
-                  onClick={() => setStartsAt(null)}
+                  onClick={() => pickTime(null)}
                 >
                   change
                 </button>
               </p>
+              {lengths.length > 1 && (
+                <fieldset class="space-y-2">
+                  <legend class="mb-1 text-xs text-slate-400">Length</legend>
+                  {lengths
+                    .filter((l) => openTypes.includes(l.typeId))
+                    .map((l) => (
+                      <label class="flex cursor-pointer items-center gap-3 text-sm text-slate-200">
+                        <input
+                          type="radio"
+                          name="length"
+                          checked={typeId === l.typeId}
+                          onChange={() => setLengthId(l.typeId)}
+                        />
+                        <span>{l.label}</span>
+                      </label>
+                    ))}
+                </fieldset>
+              )}
               <input
                 class={INPUT}
                 placeholder="Your name"
@@ -600,7 +651,7 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
         {confirmation || (
           <div class="space-y-5">
             {question_}
-            {typeId && flow}
+            {chosen && flow}
           </div>
         )}
       </dialog>

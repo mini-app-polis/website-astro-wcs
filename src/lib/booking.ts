@@ -1,5 +1,6 @@
 // The guided booking flow: which kind of lesson a visitor wants, the open
-// times of the booking type it leads to, and booking one through the API
+// times of the booking type (or types, one per length) it leads to, and
+// booking one through the API
 // (GET /v1/booking/types/{id}/availability, POST .../bookings). YouCanBookMe
 // is the engine underneath; the visitor never leaves the site for a choice
 // that has a booking type. A choice without one still links out to its own
@@ -8,10 +9,20 @@
 // Nothing here is specific to this site: the choices are passed in, so
 // another site can offer its own.
 
-/** One answer to "what kind of lesson?": booked here, or linked out. */
+/** One length a place offers, booked as its own booking type. */
+export interface Length {
+  label: string;
+  typeId: string;
+}
+
+/** One answer to "what kind of lesson?": booked here (as one booking type,
+ * or as one of several lengths, chosen after the time), or linked out. */
 export type Choice =
   | { label: string; detail?: string; typeId: string }
+  | { label: string; detail?: string; lengths: Length[] }
   | { label: string; detail?: string; href: string };
+
+type BookedHere = Exclude<Choice, { href: string }>;
 
 /** A price a visitor can choose (amount in cents). */
 export interface PriceOption {
@@ -53,8 +64,33 @@ export interface Day {
 }
 
 /** Whether a choice is booked on the site rather than linked out. */
-export function booksHere(choice: Choice): choice is Extract<Choice, { typeId: string }> {
-  return "typeId" in choice;
+export function booksHere(choice: Choice): choice is BookedHere {
+  return "typeId" in choice || "lengths" in choice;
+}
+
+/** The booking types a choice books: its lengths, or its one type. */
+export function choiceLengths(choice: BookedHere): Length[] {
+  return "lengths" in choice ? choice.lengths : [{ label: "", typeId: choice.typeId }];
+}
+
+/** Several lengths' open times as one: every start any of them has, in
+ * order, and for each start the types open then, in the lengths' order. */
+export function mergeAvailability(list: Availability[]): { slots: Slot[]; openAt: Map<string, string[]> } {
+  const openAt = new Map<string, string[]>();
+  const slots: Slot[] = [];
+  for (const availability of list) {
+    for (const slot of availability.slots) {
+      const types = openAt.get(slot.starts_at);
+      if (types) {
+        if (!types.includes(availability.type.id)) types.push(availability.type.id);
+      } else {
+        openAt.set(slot.starts_at, [availability.type.id]);
+        slots.push(slot);
+      }
+    }
+  }
+  slots.sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  return { slots, openAt };
 }
 
 /** The open times grouped by day, in ``timeZone`` (the visitor's choice), in order. */

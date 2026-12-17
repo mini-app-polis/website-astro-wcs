@@ -9,10 +9,12 @@ import {
   bookingBody,
   bookingError,
   booksHere,
+  choiceLengths,
   defaultOption,
   fetchAvailability,
   formatAmount,
   groupByDay,
+  mergeAvailability,
   monthLabel,
   monthOf,
   monthWeeks,
@@ -43,9 +45,34 @@ function respond(status, body) {
   return async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
-test("a choice with a booking type books here; one with a link links out", () => {
+test("a choice with a booking type or lengths books here; one with a link links out", () => {
   assert.equal(booksHere({ label: "Here", typeId: "t" }), true);
+  assert.equal(booksHere({ label: "Here", lengths: [{ label: "50 minutes", typeId: "t50" }] }), true);
   assert.equal(booksHere({ label: "There", href: "https://example.com" }), false);
+});
+
+test("a choice books its lengths, or its one type", () => {
+  const lengths = [
+    { label: "50 minutes", typeId: "t50" },
+    { label: "25 minutes", typeId: "t25" },
+  ];
+  assert.deepEqual(choiceLengths({ label: "Two", lengths }), lengths);
+  assert.deepEqual(choiceLengths({ label: "One", typeId: "t" }), [{ label: "", typeId: "t" }]);
+});
+
+test("several lengths' open times merge into one list, each start knowing its lengths", () => {
+  const at = (h) => ({ starts_at: `2027-01-06T${h}:00:00Z`, ends_at: `2027-01-06T${h}:30:00Z` });
+  const fifty = { type: { ...TYPE, id: "t50" }, slots: [at("20"), at("02")] };
+  const twentyFive = { type: { ...TYPE, id: "t25" }, slots: [at("20"), at("21")] };
+  const { slots, openAt } = mergeAvailability([fifty, twentyFive]);
+  assert.deepEqual(
+    slots.map((s) => s.starts_at),
+    ["2027-01-06T02:00:00Z", "2027-01-06T20:00:00Z", "2027-01-06T21:00:00Z"],
+  );
+  assert.deepEqual(openAt.get("2027-01-06T20:00:00Z"), ["t50", "t25"]);
+  assert.deepEqual(openAt.get("2027-01-06T21:00:00Z"), ["t25"]);
+  assert.deepEqual(openAt.get("2027-01-06T02:00:00Z"), ["t50"]);
+  assert.deepEqual(mergeAvailability([]), { slots: [], openAt: new Map() });
 });
 
 test("open times are grouped by day in the person's time zone, in order", () => {
