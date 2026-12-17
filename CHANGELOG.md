@@ -1,3 +1,10 @@
+# [2.33.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.32.0...v2.33.0) (2026-12-17)
+
+
+### Features
+
+* show each set's Spotify, TIDAL and SwingStation links on the sets list ([e34ee78](https://github.com/mini-app-polis/website-astro-wcs/commit/e34ee78d78c44be06c8740b58995129bf3ce6dd7))
+
 # [2.32.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.31.0...v2.32.0) (2026-12-17)
 
 
