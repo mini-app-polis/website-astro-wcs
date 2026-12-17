@@ -1,5 +1,5 @@
 /** @jsxImportSource preact */
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   book,
   bookingBody,
@@ -8,8 +8,16 @@ import {
   fetchAvailability,
   formatAmount,
   groupByDay,
+  monthLabel,
+  monthOf,
+  monthWeeks,
   policyText,
+  shiftMonth,
   startPayment,
+  timeZoneChoices,
+  timeZoneLabel,
+  visitorTimeZone,
+  whenText,
   type Availability,
   type Choice,
   type PriceOption,
@@ -29,6 +37,11 @@ import {
 // card, and the booking captures it once YouCanBookMe confirms. If the time
 // was taken meanwhile, the API releases the hold. Card details go to Stripe
 // only, never to this site or the API.
+//
+// Open times are picked as YouCanBookMe lays them out: a month calendar where
+// the days with open times can be chosen (the first is chosen to start), and
+// that day's times beside it. They are shown in the visitor's own time zone,
+// which they can change.
 //
 // Turnstile and Stripe.js are loaded only when needed, and their widgets are
 // rendered explicitly.
@@ -70,7 +83,15 @@ const STRIPE_SRC = "https://js.stripe.com/v3/";
 const CARD =
   "rounded-xl border border-white/10 bg-white/[0.02] px-5 py-4 text-left text-sm font-medium transition-colors hover:border-white/20 hover:bg-white/[0.04] hover:text-accent";
 const TIME =
-  "rounded-full border border-white/15 bg-white/[0.03] px-3 py-1.5 font-mono text-xs text-slate-200 transition-colors hover:border-accent hover:text-accent";
+  "w-full rounded-lg border border-white/15 bg-white/[0.03] px-3 py-2 font-mono text-sm text-slate-200 transition-colors hover:border-accent hover:text-accent";
+const DAY =
+  "rounded-lg border border-white/15 py-2 font-mono text-xs text-slate-100 transition-colors hover:border-accent hover:text-accent";
+const DAY_CHOSEN = "rounded-lg border border-accent bg-accent py-2 font-mono text-xs font-semibold text-black";
+const NAV =
+  "rounded-full px-2 font-mono text-sm text-slate-400 transition-colors hover:text-accent disabled:opacity-30 disabled:hover:text-slate-400";
+const SELECT =
+  "max-w-[14rem] rounded-lg border border-white/10 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-white/25 focus:outline-none";
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const INPUT =
   "w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-white/25 focus:outline-none";
 const SUBMIT =
@@ -96,18 +117,17 @@ function loadScript<T>(src: string, ready: () => T | undefined): Promise<T> {
   });
 }
 
-/** One open time, as "Fri, Dec 18 at 9:00 AM". */
-function when(startsAt: string, timeZone: string): string {
-  const day = groupByDay([{ starts_at: startsAt, ends_at: startsAt }], timeZone)[0];
-  return `${day?.label} at ${day?.slots[0]?.label}`;
-}
-
 export default function BookingFlow({ apiBase, turnstileSiteKey, question, choices }: Props) {
   const [open, setOpen] = useState(false);
   const [typeId, setTypeId] = useState<string | null>(null);
   const [availability, setAvailability] = useState<Availability | null>(null);
   const [loadError, setLoadError] = useState("");
   const [startsAt, setStartsAt] = useState<string | null>(null);
+  // The visitor's pick of time zone, day and month shown; unset, their own
+  // zone, the first open day and its month.
+  const [zone, setZone] = useState<string | null>(null);
+  const [dayKey, setDayKey] = useState<string | null>(null);
+  const [month, setMonth] = useState<string | null>(null);
   const [option, setOption] = useState<PriceOption | undefined>(undefined);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -152,6 +172,8 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
   function changePlace() {
     setTypeId(null);
     setStartsAt(null);
+    setDayKey(null);
+    setMonth(null);
     setError("");
     setAvailability(null);
   }
@@ -161,6 +183,8 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
     setOpen(false);
     setTypeId(null);
     setStartsAt(null);
+    setDayKey(null);
+    setMonth(null);
     setError("");
     setBooked(null);
     setAvailability(null);
@@ -284,14 +308,22 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
     if (paid) dropPayment();
     if (result.status === 409) {
       setStartsAt(null);
+      setDayKey(null);
+      setMonth(null);
       void load(typeId);
     }
   }
 
+  const timeZone = zone ?? (availability ? visitorTimeZone(availability.type.time_zone) : "UTC");
+  const zones = useMemo(
+    () => (availability ? timeZoneChoices(timeZone, availability.type.time_zone) : [timeZone]),
+    [availability, timeZone],
+  );
+
   const confirmation = booked && availability && (
     <div class="rounded-xl border border-accent/40 bg-accent/5 px-5 py-4 text-sm" role="status">
       <p class="font-medium text-slate-100">
-        Booked: {availability.type.title}, {when(booked, availability.type.time_zone)}.
+        Booked: {availability.type.title}, {whenText(booked, timeZone)}.
       </p>
       <p class="mt-1 text-slate-400">
         {paid && option ? `Your card was charged ${formatAmount(option.amount, option.currency)}. ` : ""}A confirmation
@@ -330,7 +362,88 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
     </div>
   );
 
-  const days = availability ? groupByDay(availability.slots, availability.type.time_zone) : [];
+  const days = availability ? groupByDay(availability.slots, timeZone) : [];
+  const day = days.find((d) => d.key === dayKey) ?? days[0];
+  const shown = month ?? (day ? monthOf(day.key) : null);
+  const firstMonth = days.length ? monthOf(days[0].key) : null;
+  const lastMonth = days.length ? monthOf(days[days.length - 1].key) : null;
+  const byKey = new Map(days.map((d) => [d.key, d]));
+
+  // Another month shows its first open day's times, when it has one.
+  function showMonth(next: string) {
+    setMonth(next);
+    const first = days.find((d) => monthOf(d.key) === next);
+    if (first) setDayKey(first.key);
+  }
+
+  function changeZone(next: string) {
+    setZone(next);
+    setDayKey(null);
+    setMonth(null);
+  }
+
+  const picker = day && shown && (
+    <div class="grid gap-6 sm:grid-cols-[1fr_9rem]">
+      <div>
+        <div class="mb-3 flex items-center justify-between">
+          <button
+            type="button"
+            aria-label="Previous month"
+            class={NAV}
+            disabled={!firstMonth || shown <= firstMonth}
+            onClick={() => showMonth(shiftMonth(shown, -1))}
+          >
+            ‹
+          </button>
+          <p class="text-sm font-medium text-slate-100">{monthLabel(shown)}</p>
+          <button
+            type="button"
+            aria-label="Next month"
+            class={NAV}
+            disabled={!lastMonth || shown >= lastMonth}
+            onClick={() => showMonth(shiftMonth(shown, 1))}
+          >
+            ›
+          </button>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center">
+          {WEEKDAYS.map((w) => (
+            <p class="pb-1 font-mono text-[10px] uppercase tracking-widest text-slate-500">{w.slice(0, 2)}</p>
+          ))}
+          {monthWeeks(shown)
+            .flat()
+            .map((key) => {
+              if (!key) return <span></span>;
+              const open = byKey.get(key);
+              const n = Number(key.slice(8));
+              if (!open) return <span class="py-2 font-mono text-xs text-slate-600">{n}</span>;
+              const chosen = key === day.key;
+              return (
+                <button
+                  type="button"
+                  aria-label={open.label}
+                  aria-pressed={chosen}
+                  class={chosen ? DAY_CHOSEN : DAY}
+                  onClick={() => setDayKey(key)}
+                >
+                  {n}
+                </button>
+              );
+            })}
+        </div>
+      </div>
+      <div class="space-y-2">
+        <p class="font-mono text-xs uppercase tracking-widest text-slate-500">{day.label}</p>
+        <div class="grid max-h-72 gap-2 overflow-y-auto">
+          {day.slots.map((slot) => (
+            <button type="button" class={TIME} onClick={() => setStartsAt(slot.starts_at)}>
+              {slot.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
   const policy = availability ? policyText(availability.type) : null;
   const prices = availability?.type.prices ?? [];
 
@@ -344,33 +457,36 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
           <div>
             <p class="text-sm font-medium text-slate-100">{availability.type.title}</p>
             <p class="text-xs text-slate-400">
-              {availability.type.duration_minutes} minutes with {availability.type.person} · times in{" "}
-              {availability.type.time_zone}
+              {availability.type.duration_minutes} minutes with {availability.type.person}
             </p>
+          </div>
+
+          <div>
+            <label class="flex items-center gap-2 text-xs text-slate-400">
+              Time zone
+              <select
+                class={SELECT}
+                value={timeZone}
+                disabled={!!startsAt}
+                onChange={(e) => changeZone((e.target as HTMLSelectElement).value)}
+              >
+                {zones.map((z) => (
+                  <option value={z}>{timeZoneLabel(z)}</option>
+                ))}
+              </select>
+            </label>
           </div>
 
           {days.length === 0 && (
             <p class="text-sm text-slate-400">No open times right now. Check back soon, or use the contact page.</p>
           )}
 
-          {!startsAt &&
-            days.map((day) => (
-              <div class="space-y-2">
-                <p class="font-mono text-xs uppercase tracking-widest text-slate-500">{day.label}</p>
-                <div class="flex flex-wrap gap-2">
-                  {day.slots.map((slot) => (
-                    <button type="button" class={TIME} onClick={() => setStartsAt(slot.starts_at)}>
-                      {slot.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
+          {!startsAt && picker}
 
           {startsAt && (
             <form class="space-y-3" onSubmit={submit}>
               <p class="text-sm text-slate-300">
-                {when(startsAt, availability.type.time_zone)}{" "}
+                {whenText(startsAt, timeZone)} <span class="text-slate-500">({timeZoneLabel(timeZone)})</span>{" "}
                 <button
                   type="button"
                   class="ml-2 font-mono text-xs text-slate-500 hover:text-accent"

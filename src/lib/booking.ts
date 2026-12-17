@@ -45,7 +45,7 @@ export interface Availability {
   slots: Slot[];
 }
 
-/** One day's open times, in the booked person's time zone. */
+/** One day's open times, in the time zone they are shown in. */
 export interface Day {
   key: string;
   label: string;
@@ -57,7 +57,7 @@ export function booksHere(choice: Choice): choice is Extract<Choice, { typeId: s
   return "typeId" in choice;
 }
 
-/** The open times grouped by day, in ``timeZone``, in order. */
+/** The open times grouped by day, in ``timeZone`` (the visitor's choice), in order. */
 export function groupByDay(slots: Slot[], timeZone: string, locale = "en-US"): Day[] {
   const dayKey = new Intl.DateTimeFormat("en-CA", {
     timeZone,
@@ -89,6 +89,71 @@ export function groupByDay(slots: Slot[], timeZone: string, locale = "en-US"): D
     day.slots.push({ starts_at: slot.starts_at, label: timeLabel.format(at) });
   }
   return [...days.values()];
+}
+
+/** One open time as the visitor reads it: "Fri, Dec 18 at 9:00 AM". */
+export function whenText(startsAt: string, timeZone: string, locale = "en-US"): string {
+  const day = groupByDay([{ starts_at: startsAt, ends_at: startsAt }], timeZone, locale)[0];
+  return `${day?.label} at ${day?.slots[0]?.label}`;
+}
+
+/** The visitor's own time zone, or ``fallback`` when the browser does not say. */
+export function visitorTimeZone(fallback: string): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/** The time zones a visitor can pick from, in order, always including ``wanted``. */
+export function timeZoneChoices(...wanted: string[]): string[] {
+  let all: string[] = [];
+  try {
+    all = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
+  } catch {
+    all = [];
+  }
+  return [...new Set([...all, ...wanted])].sort();
+}
+
+/** A time zone as the visitor reads it: "America/New York". */
+export function timeZoneLabel(timeZone: string): string {
+  return timeZone.replaceAll("_", " ");
+}
+
+/** The month ("2027-01") a day key ("2027-01-08") falls in. */
+export function monthOf(dayKey: string): string {
+  return dayKey.slice(0, 7);
+}
+
+/** The month ``by`` months on from ``month`` (back, when negative). */
+export function shiftMonth(month: string, by: number): string {
+  const [year, m] = month.split("-").map(Number);
+  const at = new Date(Date.UTC(year, m - 1 + by, 1));
+  return `${at.getUTCFullYear()}-${String(at.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+/** A month as the visitor reads it: "January 2027". */
+export function monthLabel(month: string, locale = "en-US"): string {
+  const [year, m] = month.split("-").map(Number);
+  return new Intl.DateTimeFormat(locale, { timeZone: "UTC", month: "long", year: "numeric" }).format(
+    new Date(Date.UTC(year, m - 1, 1)),
+  );
+}
+
+/** A month's calendar: weeks of seven days, Sunday first. A day is its key
+ * ("2027-01-08"), or null before the first and after the last of the month. */
+export function monthWeeks(month: string): (string | null)[][] {
+  const [year, m] = month.split("-").map(Number);
+  const lead = new Date(Date.UTC(year, m - 1, 1)).getUTCDay();
+  const length = new Date(Date.UTC(year, m, 0)).getUTCDate();
+  const cells: (string | null)[] = Array(lead).fill(null);
+  for (let d = 1; d <= length; d++) cells.push(`${month}-${String(d).padStart(2, "0")}`);
+  while (cells.length % 7) cells.push(null);
+  const weeks: (string | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
 }
 
 /** The option chosen first: the type's first, or none when it has no
