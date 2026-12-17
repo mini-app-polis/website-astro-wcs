@@ -8,7 +8,8 @@ const apiBase = getApiBase();
 const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? "";
 
 // Where the lesson is. A choice with a booking type is booked right here
-// through the API; the others still link to their own booking page.
+// through the API (one offering several lengths has a type per length,
+// chosen after the time); the others still link to their own booking page.
 const choices: Choice[] = [
   {
     label: "You Come To Me — Minneapolis",
@@ -19,12 +20,11 @@ const choices: Choice[] = [
     typeId: "wcs-i-come-to-you",
   },
   {
-    label: "@ SWINGesota — Wednesdays, 50 minutes",
-    typeId: "wcs-swingesota",
-  },
-  {
-    label: "@ SWINGesota — Wednesdays, 25 minutes",
-    typeId: "wcs-swingesota-25",
+    label: "@ SWINGesota — Wednesdays",
+    lengths: [
+      { label: "50 minutes", typeId: "wcs-swingesota" },
+      { label: "25 minutes", typeId: "wcs-swingesota-25" },
+    ],
   },
   {
     label: "@ Weekend Conventions",

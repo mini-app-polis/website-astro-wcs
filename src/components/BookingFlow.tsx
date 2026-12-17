@@ -1,15 +1,25 @@
 /** @jsxImportSource preact */
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   book,
   bookingBody,
   booksHere,
+  choiceLengths,
   defaultOption,
   fetchAvailability,
   formatAmount,
   groupByDay,
+  mergeAvailability,
+  monthLabel,
+  monthOf,
+  monthWeeks,
   policyText,
+  shiftMonth,
   startPayment,
+  timeZoneChoices,
+  timeZoneLabel,
+  visitorTimeZone,
+  whenText,
   type Availability,
   type Choice,
   type PriceOption,
@@ -23,12 +33,21 @@ import {
 // button, Escape or a click outside it) starts over; it stays open while a
 // booking is being made.
 //
+// A place may offer more than one length (each its own booking type): their
+// open times show as one calendar, and once a time is chosen the visitor
+// picks among the lengths open then. A place with one length skips that.
+//
 // A type's price options are offered once a time is chosen. A free option
 // books straight away. A paid one opens a card payment first: the API holds
 // the card for the amount (nothing is charged), Stripe's card field takes the
 // card, and the booking captures it once YouCanBookMe confirms. If the time
 // was taken meanwhile, the API releases the hold. Card details go to Stripe
 // only, never to this site or the API.
+//
+// Open times are picked as YouCanBookMe lays them out: a month calendar where
+// the days with open times can be chosen (the first is chosen to start), and
+// that day's times beside it. They are shown in the visitor's own time zone,
+// which they can change.
 //
 // Turnstile and Stripe.js are loaded only when needed, and their widgets are
 // rendered explicitly.
@@ -70,7 +89,15 @@ const STRIPE_SRC = "https://js.stripe.com/v3/";
 const CARD =
   "rounded-xl border border-white/10 bg-white/[0.02] px-5 py-4 text-left text-sm font-medium transition-colors hover:border-white/20 hover:bg-white/[0.04] hover:text-accent";
 const TIME =
-  "rounded-full border border-white/15 bg-white/[0.03] px-3 py-1.5 font-mono text-xs text-slate-200 transition-colors hover:border-accent hover:text-accent";
+  "w-full rounded-lg border border-white/15 bg-white/[0.03] px-3 py-2 font-mono text-sm text-slate-200 transition-colors hover:border-accent hover:text-accent";
+const DAY =
+  "rounded-lg border border-white/15 py-2 font-mono text-xs text-slate-100 transition-colors hover:border-accent hover:text-accent";
+const DAY_CHOSEN = "rounded-lg border border-accent bg-accent py-2 font-mono text-xs font-semibold text-black";
+const NAV =
+  "rounded-full px-2 font-mono text-sm text-slate-400 transition-colors hover:text-accent disabled:opacity-30 disabled:hover:text-slate-400";
+const SELECT =
+  "max-w-[14rem] rounded-lg border border-white/10 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-white/25 focus:outline-none";
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const INPUT =
   "w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-white/25 focus:outline-none";
 const SUBMIT =
@@ -96,18 +123,19 @@ function loadScript<T>(src: string, ready: () => T | undefined): Promise<T> {
   });
 }
 
-/** One open time, as "Fri, Dec 18 at 9:00 AM". */
-function when(startsAt: string, timeZone: string): string {
-  const day = groupByDay([{ starts_at: startsAt, ends_at: startsAt }], timeZone)[0];
-  return `${day?.label} at ${day?.slots[0]?.label}`;
-}
-
 export default function BookingFlow({ apiBase, turnstileSiteKey, question, choices }: Props) {
   const [open, setOpen] = useState(false);
-  const [typeId, setTypeId] = useState<string | null>(null);
-  const [availability, setAvailability] = useState<Availability | null>(null);
+  const [placeIndex, setPlaceIndex] = useState<number | null>(null);
+  const [availabilities, setAvailabilities] = useState<Availability[] | null>(null);
+  // The length chosen for the time; unset, the first open then.
+  const [lengthId, setLengthId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState("");
   const [startsAt, setStartsAt] = useState<string | null>(null);
+  // The visitor's pick of time zone, day and month shown; unset, their own
+  // zone, the first open day and its month.
+  const [zone, setZone] = useState<string | null>(null);
+  const [dayKey, setDayKey] = useState<string | null>(null);
+  const [month, setMonth] = useState<string | null>(null);
   const [option, setOption] = useState<PriceOption | undefined>(undefined);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -125,21 +153,40 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
 
   const paid = !!option && option.amount > 0;
 
-  async function load(id: string) {
+  const place = placeIndex === null ? undefined : choices[placeIndex];
+  const chosen = place && booksHere(place) ? place : undefined;
+  const lengths = chosen ? choiceLengths(chosen) : [];
+  const merged = availabilities ? mergeAvailability(availabilities) : null;
+  const openTypes = startsAt && merged ? (merged.openAt.get(startsAt) ?? []) : [];
+  const typeId = (lengthId && openTypes.includes(lengthId) ? lengthId : openTypes[0]) ?? lengths[0]?.typeId ?? null;
+  const availability = availabilities
+    ? (availabilities.find((a) => a.type.id === typeId) ?? availabilities[0] ?? null)
+    : null;
+
+  async function load() {
+    if (!chosen) return;
     setLoadError("");
-    setAvailability(null);
+    setAvailabilities(null);
     try {
-      const got = await fetchAvailability(apiBase, id);
-      setAvailability(got);
-      setOption(defaultOption(got.type));
+      setAvailabilities(await Promise.all(lengths.map((l) => fetchAvailability(apiBase, l.typeId))));
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : String(e));
     }
   }
 
   useEffect(() => {
-    if (typeId) void load(typeId);
-  }, [typeId]);
+    void load();
+  }, [placeIndex]);
+
+  // Each length has its own rates: another length starts from its first.
+  useEffect(() => {
+    setOption(availability ? defaultOption(availability.type) : undefined);
+  }, [availability?.type.id]);
+
+  function pickTime(at: string | null) {
+    setStartsAt(at);
+    setLengthId(null);
+  }
 
   useEffect(() => {
     const dialog = dialogEl.current;
@@ -150,20 +197,24 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
 
   // Another place: its times and form start fresh.
   function changePlace() {
-    setTypeId(null);
-    setStartsAt(null);
+    setPlaceIndex(null);
+    pickTime(null);
+    setDayKey(null);
+    setMonth(null);
     setError("");
-    setAvailability(null);
+    setAvailabilities(null);
   }
 
   // Closing starts over: the next opening starts from the first step.
   function close() {
     setOpen(false);
-    setTypeId(null);
-    setStartsAt(null);
+    setPlaceIndex(null);
+    pickTime(null);
+    setDayKey(null);
+    setMonth(null);
     setError("");
     setBooked(null);
-    setAvailability(null);
+    setAvailabilities(null);
   }
 
   // The challenge belongs to the form for one time: shown with it, removed with it.
@@ -196,7 +247,7 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
     setPaymentId(null);
   }
 
-  useEffect(() => dropPayment, [startsAt, option?.id]);
+  useEffect(() => dropPayment, [startsAt, typeId, option?.id]);
 
   function resetChallenge() {
     setToken("");
@@ -283,15 +334,23 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
     resetChallenge();
     if (paid) dropPayment();
     if (result.status === 409) {
-      setStartsAt(null);
-      void load(typeId);
+      pickTime(null);
+      setDayKey(null);
+      setMonth(null);
+      void load();
     }
   }
+
+  const timeZone = zone ?? (availability ? visitorTimeZone(availability.type.time_zone) : "UTC");
+  const zones = useMemo(
+    () => (availability ? timeZoneChoices(timeZone, availability.type.time_zone) : [timeZone]),
+    [availability, timeZone],
+  );
 
   const confirmation = booked && availability && (
     <div class="rounded-xl border border-accent/40 bg-accent/5 px-5 py-4 text-sm" role="status">
       <p class="font-medium text-slate-100">
-        Booked: {availability.type.title}, {when(booked, availability.type.time_zone)}.
+        Booked: {availability.type.title}, {whenText(booked, timeZone)}.
       </p>
       <p class="mt-1 text-slate-400">
         {paid && option ? `Your card was charged ${formatAmount(option.amount, option.currency)}. ` : ""}A confirmation
@@ -299,8 +358,6 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
       </p>
     </div>
   );
-
-  const chosen = choices.find((c) => booksHere(c) && c.typeId === typeId);
 
   const question_ = chosen ? (
     <p class="text-sm text-slate-300">
@@ -313,9 +370,9 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
     <div class="space-y-3">
       <p class="text-sm text-slate-300">{question}</p>
       <div class="grid gap-3">
-        {choices.map((choice) =>
+        {choices.map((choice, i) =>
           booksHere(choice) ? (
-            <button type="button" class={CARD} onClick={() => setTypeId(choice.typeId)}>
+            <button type="button" class={CARD} onClick={() => setPlaceIndex(i)}>
               {choice.label}
               {choice.detail && <span class="mt-1 block text-xs font-light text-slate-400">{choice.detail}</span>}
             </button>
@@ -330,7 +387,88 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
     </div>
   );
 
-  const days = availability ? groupByDay(availability.slots, availability.type.time_zone) : [];
+  const days = merged ? groupByDay(merged.slots, timeZone) : [];
+  const day = days.find((d) => d.key === dayKey) ?? days[0];
+  const shown = month ?? (day ? monthOf(day.key) : null);
+  const firstMonth = days.length ? monthOf(days[0].key) : null;
+  const lastMonth = days.length ? monthOf(days[days.length - 1].key) : null;
+  const byKey = new Map(days.map((d) => [d.key, d]));
+
+  // Another month shows its first open day's times, when it has one.
+  function showMonth(next: string) {
+    setMonth(next);
+    const first = days.find((d) => monthOf(d.key) === next);
+    if (first) setDayKey(first.key);
+  }
+
+  function changeZone(next: string) {
+    setZone(next);
+    setDayKey(null);
+    setMonth(null);
+  }
+
+  const picker = day && shown && (
+    <div class="grid gap-6 sm:grid-cols-[1fr_9rem]">
+      <div>
+        <div class="mb-3 flex items-center justify-between">
+          <button
+            type="button"
+            aria-label="Previous month"
+            class={NAV}
+            disabled={!firstMonth || shown <= firstMonth}
+            onClick={() => showMonth(shiftMonth(shown, -1))}
+          >
+            ‹
+          </button>
+          <p class="text-sm font-medium text-slate-100">{monthLabel(shown)}</p>
+          <button
+            type="button"
+            aria-label="Next month"
+            class={NAV}
+            disabled={!lastMonth || shown >= lastMonth}
+            onClick={() => showMonth(shiftMonth(shown, 1))}
+          >
+            ›
+          </button>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center">
+          {WEEKDAYS.map((w) => (
+            <p class="pb-1 font-mono text-[10px] uppercase tracking-widest text-slate-500">{w.slice(0, 2)}</p>
+          ))}
+          {monthWeeks(shown)
+            .flat()
+            .map((key) => {
+              if (!key) return <span></span>;
+              const open = byKey.get(key);
+              const n = Number(key.slice(8));
+              if (!open) return <span class="py-2 font-mono text-xs text-slate-600">{n}</span>;
+              const chosen = key === day.key;
+              return (
+                <button
+                  type="button"
+                  aria-label={open.label}
+                  aria-pressed={chosen}
+                  class={chosen ? DAY_CHOSEN : DAY}
+                  onClick={() => setDayKey(key)}
+                >
+                  {n}
+                </button>
+              );
+            })}
+        </div>
+      </div>
+      <div class="space-y-2">
+        <p class="font-mono text-xs uppercase tracking-widest text-slate-500">{day.label}</p>
+        <div class="grid max-h-72 gap-2 overflow-y-auto">
+          {day.slots.map((slot) => (
+            <button type="button" class={TIME} onClick={() => pickTime(slot.starts_at)}>
+              {slot.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
   const policy = availability ? policyText(availability.type) : null;
   const prices = availability?.type.prices ?? [];
 
@@ -342,43 +480,72 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
       {availability && (
         <div class="space-y-4">
           <div>
-            <p class="text-sm font-medium text-slate-100">{availability.type.title}</p>
-            <p class="text-xs text-slate-400">
-              {availability.type.duration_minutes} minutes with {availability.type.person} · times in{" "}
-              {availability.type.time_zone}
-            </p>
+            {lengths.length > 1 ? (
+              <p class="text-xs text-slate-400">
+                {lengths.map((l) => l.label).join(" or ")} with {availability.type.person}
+              </p>
+            ) : (
+              <>
+                <p class="text-sm font-medium text-slate-100">{availability.type.title}</p>
+                <p class="text-xs text-slate-400">
+                  {availability.type.duration_minutes} minutes with {availability.type.person}
+                </p>
+              </>
+            )}
+          </div>
+
+          <div>
+            <label class="flex items-center gap-2 text-xs text-slate-400">
+              Time zone
+              <select
+                class={SELECT}
+                value={timeZone}
+                disabled={!!startsAt}
+                onChange={(e) => changeZone((e.target as HTMLSelectElement).value)}
+              >
+                {zones.map((z) => (
+                  <option value={z}>{timeZoneLabel(z)}</option>
+                ))}
+              </select>
+            </label>
           </div>
 
           {days.length === 0 && (
             <p class="text-sm text-slate-400">No open times right now. Check back soon, or use the contact page.</p>
           )}
 
-          {!startsAt &&
-            days.map((day) => (
-              <div class="space-y-2">
-                <p class="font-mono text-xs uppercase tracking-widest text-slate-500">{day.label}</p>
-                <div class="flex flex-wrap gap-2">
-                  {day.slots.map((slot) => (
-                    <button type="button" class={TIME} onClick={() => setStartsAt(slot.starts_at)}>
-                      {slot.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
+          {!startsAt && picker}
 
           {startsAt && (
             <form class="space-y-3" onSubmit={submit}>
               <p class="text-sm text-slate-300">
-                {when(startsAt, availability.type.time_zone)}{" "}
+                {whenText(startsAt, timeZone)} <span class="text-slate-500">({timeZoneLabel(timeZone)})</span>{" "}
                 <button
                   type="button"
                   class="ml-2 font-mono text-xs text-slate-500 hover:text-accent"
-                  onClick={() => setStartsAt(null)}
+                  onClick={() => pickTime(null)}
                 >
                   change
                 </button>
               </p>
+              {lengths.length > 1 && (
+                <fieldset class="space-y-2">
+                  <legend class="mb-1 text-xs text-slate-400">Length</legend>
+                  {lengths
+                    .filter((l) => openTypes.includes(l.typeId))
+                    .map((l) => (
+                      <label class="flex cursor-pointer items-center gap-3 text-sm text-slate-200">
+                        <input
+                          type="radio"
+                          name="length"
+                          checked={typeId === l.typeId}
+                          onChange={() => setLengthId(l.typeId)}
+                        />
+                        <span>{l.label}</span>
+                      </label>
+                    ))}
+                </fieldset>
+              )}
               <input
                 class={INPUT}
                 placeholder="Your name"
@@ -484,7 +651,7 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
         {confirmation || (
           <div class="space-y-5">
             {question_}
-            {typeId && flow}
+            {chosen && flow}
           </div>
         )}
       </dialog>

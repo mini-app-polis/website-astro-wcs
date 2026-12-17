@@ -1,6 +1,6 @@
-// The guided booking flow's logic: choices, days and times in the booked
-// person's time zone, the request, and what a refusal tells the visitor.
-// Runs on Node's built-in type stripping (Node >= 22.18).
+// The guided booking flow's logic: choices, days and times in the visitor's
+// chosen time zone, the month calendar, the request, and what a refusal tells
+// the visitor. Runs on Node's built-in type stripping (Node >= 22.18).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -9,12 +9,22 @@ import {
   bookingBody,
   bookingError,
   booksHere,
+  choiceLengths,
   defaultOption,
   fetchAvailability,
   formatAmount,
   groupByDay,
+  mergeAvailability,
+  monthLabel,
+  monthOf,
+  monthWeeks,
   policyText,
+  shiftMonth,
   startPayment,
+  timeZoneChoices,
+  timeZoneLabel,
+  visitorTimeZone,
+  whenText,
 } from "../../src/lib/booking.ts";
 
 const TYPE = {
@@ -35,9 +45,34 @@ function respond(status, body) {
   return async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
-test("a choice with a booking type books here; one with a link links out", () => {
+test("a choice with a booking type or lengths books here; one with a link links out", () => {
   assert.equal(booksHere({ label: "Here", typeId: "t" }), true);
+  assert.equal(booksHere({ label: "Here", lengths: [{ label: "50 minutes", typeId: "t50" }] }), true);
   assert.equal(booksHere({ label: "There", href: "https://example.com" }), false);
+});
+
+test("a choice books its lengths, or its one type", () => {
+  const lengths = [
+    { label: "50 minutes", typeId: "t50" },
+    { label: "25 minutes", typeId: "t25" },
+  ];
+  assert.deepEqual(choiceLengths({ label: "Two", lengths }), lengths);
+  assert.deepEqual(choiceLengths({ label: "One", typeId: "t" }), [{ label: "", typeId: "t" }]);
+});
+
+test("several lengths' open times merge into one list, each start knowing its lengths", () => {
+  const at = (h) => ({ starts_at: `2027-01-06T${h}:00:00Z`, ends_at: `2027-01-06T${h}:30:00Z` });
+  const fifty = { type: { ...TYPE, id: "t50" }, slots: [at("20"), at("02")] };
+  const twentyFive = { type: { ...TYPE, id: "t25" }, slots: [at("20"), at("21")] };
+  const { slots, openAt } = mergeAvailability([fifty, twentyFive]);
+  assert.deepEqual(
+    slots.map((s) => s.starts_at),
+    ["2027-01-06T02:00:00Z", "2027-01-06T20:00:00Z", "2027-01-06T21:00:00Z"],
+  );
+  assert.deepEqual(openAt.get("2027-01-06T20:00:00Z"), ["t50", "t25"]);
+  assert.deepEqual(openAt.get("2027-01-06T21:00:00Z"), ["t25"]);
+  assert.deepEqual(openAt.get("2027-01-06T02:00:00Z"), ["t50"]);
+  assert.deepEqual(mergeAvailability([]), { slots: [], openAt: new Map() });
 });
 
 test("open times are grouped by day in the person's time zone, in order", () => {
@@ -167,4 +202,50 @@ test("a card payment is opened for the option and time, and says why when it can
     throw new TypeError("network");
   });
   assert.equal(offline.ok, false);
+});
+
+test("a month's calendar runs Sunday first, with blanks outside the month", () => {
+  const weeks = monthWeeks("2027-01");
+  // January 2027 starts on a Friday and has 31 days.
+  assert.equal(weeks.length, 6);
+  assert.deepEqual(weeks[0], [null, null, null, null, null, "2027-01-01", "2027-01-02"]);
+  assert.equal(weeks[5][0], "2027-01-31");
+  assert.deepEqual(weeks[5].slice(1), [null, null, null, null, null, null]);
+  assert.ok(weeks.every((w) => w.length === 7));
+  // February 2026 starts on a Sunday and fills exactly four weeks.
+  assert.equal(monthWeeks("2026-02").length, 4);
+});
+
+test("months step across years and read as words", () => {
+  assert.equal(monthOf("2026-12-18"), "2026-12");
+  assert.equal(shiftMonth("2026-12", 1), "2027-01");
+  assert.equal(shiftMonth("2027-01", -1), "2026-12");
+  assert.equal(monthLabel("2027-01"), "January 2027");
+});
+
+test("the visitor picks from every time zone, their own and the person's included", () => {
+  const zones = timeZoneChoices("America/Chicago", "Etc/Unknown-Zone");
+  assert.ok(zones.includes("America/Chicago"));
+  assert.ok(zones.includes("Etc/Unknown-Zone"));
+  assert.ok(zones.includes("Europe/London"));
+  assert.deepEqual(zones, [...zones].sort());
+  assert.equal(new Set(zones).size, zones.length);
+  assert.equal(timeZoneLabel("America/New_York"), "America/New York");
+});
+
+test("the visitor's own time zone is the browser's", () => {
+  assert.equal(visitorTimeZone("America/Chicago"), Intl.DateTimeFormat().resolvedOptions().timeZone);
+});
+
+test("the same open time lands on the day and hour of the zone it is shown in", () => {
+  const slots = [{ starts_at: "2026-12-19T05:00:00Z", ends_at: "2026-12-19T06:00:00Z" }];
+  assert.deepEqual(
+    groupByDay(slots, "America/Chicago").map((d) => [d.key, d.slots[0].label]),
+    [["2026-12-18", "11:00 PM"]],
+  );
+  assert.deepEqual(
+    groupByDay(slots, "America/New_York").map((d) => [d.key, d.slots[0].label]),
+    [["2026-12-19", "12:00 AM"]],
+  );
+  assert.equal(whenText("2026-12-19T05:00:00Z", "America/New_York"), "Sat, Dec 19 at 12:00 AM");
 });
