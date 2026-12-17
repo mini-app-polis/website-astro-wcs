@@ -51,10 +51,10 @@ is required, in [`.env.example`](.env.example). All are read at build time and b
 | `/locate` | Google Calendar embed |
 | `/contact` | Contact form → api-kaianolevine-com |
 | `/survey` | Survey form → api-kaianolevine-com |
-| `/spotify` | Spotify playlists |
+| `/listen` | The DJ's music on Spotify, TIDAL and SwingStation: profile, radio playlists, SwingStation numbers |
 | `/about` | Coming soon |
 
-Redirects: `/book-now` → `/booking/lessons` (astro.config), `/submit-music` → deejaytools.com (`public/_redirects`).
+Redirects: `/book-now` → `/booking/lessons` and `/spotify` → `/listen` (astro.config), `/submit-music` → deejaytools.com (`public/_redirects`).
 
 ## Deploy
 
