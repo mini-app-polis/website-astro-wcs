@@ -25,7 +25,7 @@ const apiBase = getApiBase();
 
     <p class="font-mono text-sm text-slate-400" data-set-date></p>
 
-    <!-- The set on Spotify, TIDAL and SwingStation, where each has it. -->
+    <!-- The set on TIDAL, SwingStation and Spotify, where each has it. -->
     <p data-set-listen class="hidden flex-wrap items-center gap-3 text-sm text-slate-400">
       <span>Listen on</span>
     </p>
@@ -64,7 +64,7 @@ const apiBase = getApiBase();
     }
   }
 
-  /** Links to the set's playlists, Spotify's first; nothing when neither has one. */
+  /** Links to the set's playlists, TIDAL, SwingStation then Spotify; nothing when none has one. */
   async function renderListen(set) {
     if (!listenEl) return;
     const [spotify, tidal] = await Promise.all([playlists("spotify"), playlists("tidal")]);
