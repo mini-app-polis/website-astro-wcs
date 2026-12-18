@@ -40,7 +40,7 @@ const apiBase = getApiBase();
 </Page>
 
 <script type="module">
-  import { setListenLinks } from "../../lib/playlists";
+  import { listenLinkNodes, setListenLinks } from "../../lib/playlists";
 
   const root = document.querySelector("[data-set-detail]");
   const base = (root?.dataset.apiBase ?? "").replace(/\/$/, "");
@@ -69,13 +69,13 @@ const apiBase = getApiBase();
     if (!listenEl) return;
     const [spotify, tidal] = await Promise.all([playlists("spotify"), playlists("tidal")]);
     const links = setListenLinks(set, spotify, tidal);
-    for (const { label, url } of links) {
+    for (const l of links) {
       const a = document.createElement("a");
-      a.href = url;
+      a.href = l.url;
       a.target = "_blank";
       a.rel = "noreferrer";
       a.className = "font-mono font-semibold text-accent hover:opacity-80";
-      a.textContent = `${label} ↗`;
+      a.append(...listenLinkNodes(l, document));
       listenEl.append(a);
     }
     if (links.length > 0) {

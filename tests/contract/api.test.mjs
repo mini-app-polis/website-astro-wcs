@@ -200,12 +200,13 @@ test("GET /v1/spotify/playlists — the Listen page's radio and the set page's S
 });
 
 // pages/sets/detail.astro and SetsList.astro link a set's TIDAL playlist by name and
-// url, and pages/listen links the one named Radio.
+// url with its track count, and pages/listen links the one named Radio.
 test("GET /v1/tidal/playlists — the set page's and set list's TIDAL link", async (t) => {
   const path = "/v1/tidal/playlists";
   expectRows(t, expectData(await call(path), path), {
     name: "string",
     url: "string",
+    tracks_total: "number",
   }, path);
 });
 

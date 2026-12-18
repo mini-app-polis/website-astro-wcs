@@ -12,6 +12,7 @@ import { safeUrl } from "./url.ts";
 export interface PlaylistRow {
   name?: unknown;
   url?: unknown;
+  tracks_total?: unknown;
 }
 
 export interface SetLike {
@@ -29,16 +30,44 @@ export function setPlaylistName(set: SetLike): string | null {
   return date && venue ? `${date} ${venue}` : null;
 }
 
-/** The URL of the playlist named ``name`` among ``rows``, or null. */
-export function playlistUrl(rows: unknown, name: string | null): string | null {
+/** The playlist named ``name`` among ``rows`` with a usable URL, or null. */
+function playlistRow(rows: unknown, name: string | null): { url: string; tracks: number | null } | null {
   if (!name || !Array.isArray(rows)) return null;
   for (const row of rows as PlaylistRow[]) {
     if (row && typeof row.name === "string" && row.name.trim() === name) {
       const url = safeUrl(row.url);
-      if (url) return url;
+      if (url) return { url, tracks: trackCount(row.tracks_total) };
     }
   }
   return null;
+}
+
+/** A playlist's track count, or null when the row has none. */
+function trackCount(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+/** The URL of the playlist named ``name`` among ``rows``, or null. */
+export function playlistUrl(rows: unknown, name: string | null): string | null {
+  return playlistRow(rows, name)?.url ?? null;
+}
+
+/**
+ * One line of a service's playlists for the Listen page ("112 playlists ·
+ * radio 200 tracks"): every playlist but the one named Radio, and how many
+ * tracks Radio holds. Null when the API gave no playlists.
+ */
+export function serviceLine(rows: unknown): string | null {
+  if (!Array.isArray(rows) || rows.length === 0) return null;
+  const valid = (rows as PlaylistRow[]).filter((r) => r && typeof r.name === "string");
+  const sets = valid.filter((r) => (r.name as string).trim() !== "Radio").length;
+  const parts = [`${sets.toLocaleString("en-US")} ${sets === 1 ? "playlist" : "playlists"}`];
+  const radio = valid.find((r) => (r.name as string).trim() === "Radio");
+  const radioTracks = radio ? trackCount(radio.tracks_total) : null;
+  if (radioTracks !== null) {
+    parts.push(`radio ${radioTracks.toLocaleString("en-US")} ${radioTracks === 1 ? "track" : "tracks"}`);
+  }
+  return parts.join(" · ");
 }
 
 
@@ -50,6 +79,8 @@ export interface ListenableSet extends SetLike {
 export interface ListenLink {
   label: "Spotify" | "TIDAL" | "SwingStation";
   url: string;
+  /** Tracks on the service's playlist for the set, or null when unknown. */
+  tracks: number | null;
 }
 
 /**
@@ -57,6 +88,9 @@ export interface ListenLink {
  * Spotify playlist URL, else the Spotify playlist of its name; the TIDAL
  * playlist of its name; its SwingStation page. Empty when none has it.
  * The set page and the set list both show these.
+ *
+ * Each link carries its playlist's track count. SwingStation plays the
+ * set's Spotify playlist, so it shares Spotify's count.
  */
 export function setListenLinks(
   set: ListenableSet,
@@ -64,30 +98,48 @@ export function setListenLinks(
   tidalRows: unknown,
 ): ListenLink[] {
   const name = setPlaylistName(set);
-  const links: [ListenLink["label"], string | null][] = [
-    ["Spotify", safeUrl(set.spotify_playlist_url) ?? playlistUrl(spotifyRows, name)],
-    ["TIDAL", playlistUrl(tidalRows, name)],
-    ["SwingStation", safeUrl(set.swingstation_url)],
+  const spotify = playlistRow(spotifyRows, name);
+  const tidal = playlistRow(tidalRows, name);
+  const spotifyTracks = spotify?.tracks ?? null;
+  const links: [ListenLink["label"], string | null, number | null][] = [
+    ["Spotify", safeUrl(set.spotify_playlist_url) ?? spotify?.url ?? null, spotifyTracks],
+    ["TIDAL", tidal?.url ?? null, tidal?.tracks ?? null],
+    ["SwingStation", safeUrl(set.swingstation_url), spotifyTracks],
   ];
   return links
-    .filter((link): link is [ListenLink["label"], string] => link[1] !== null)
-    .map(([label, url]) => ({ label, url }));
+    .filter((link): link is [ListenLink["label"], string, number | null] => link[1] !== null)
+    .map(([label, url, tracks]) => ({ label, url, tracks }));
 }
 
 export interface SwingStationTotals {
+  sets?: unknown;
   plays?: unknown;
   likes?: unknown;
   followers?: unknown;
 }
 
+/** A listen link's contents: the service, its track count dimmed, then ↗. */
+export function listenLinkNodes(link: ListenLink, doc: Document): (Node | string)[] {
+  const nodes: (Node | string)[] = [link.label];
+  if (link.tracks !== null) {
+    const count = doc.createElement("span");
+    count.className = "font-normal text-slate-500";
+    count.textContent = ` ${link.tracks}`;
+    nodes.push(count);
+  }
+  nodes.push(" ↗");
+  return nodes;
+}
+
 /**
- * One line of the DJ's SwingStation numbers ("1,234 plays · 56 likes ·
- * 7 followers"), or null when there are none to show.
+ * One line of the DJ's SwingStation numbers ("10 sets · 1,234 plays ·
+ * 56 likes · 7 followers"), or null when there are none to show.
  */
 export function swingStationLine(totals: SwingStationTotals | null | undefined): string | null {
   if (!totals) return null;
   const parts: string[] = [];
   for (const [key, singular] of [
+    ["sets", "set"],
     ["plays", "play"],
     ["likes", "like"],
     ["followers", "follower"],
