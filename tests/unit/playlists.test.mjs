@@ -57,7 +57,7 @@ test("swingStationLine is null with nothing to show", () => {
   assert.equal(swingStationLine({ plays: 0, likes: "5" }), null);
 });
 
-test("setListenLinks gives each service that has the set, Spotify first", () => {
+test("setListenLinks gives each service that has the set: TIDAL, SwingStation, Spotify", () => {
   const set = {
     source_file: "2026-12-12 Social.csv",
     spotify_playlist_url: "https://open.spotify.com/playlist/own",
@@ -66,9 +66,9 @@ test("setListenLinks gives each service that has the set, Spotify first", () => 
   const spotify = [{ name: "2026-12-12 Social", url: "https://open.spotify.com/playlist/byname" }];
   const tidal = [{ name: "2026-12-12 Social", url: "https://tidal.com/playlist/t1" }];
   assert.deepEqual(setListenLinks(set, spotify, tidal), [
-    { label: "Spotify", url: "https://open.spotify.com/playlist/own", tracks: null },
     { label: "TIDAL", url: "https://tidal.com/playlist/t1", tracks: null },
     { label: "SwingStation", url: "https://swingstation.app/sets/1", tracks: null },
+    { label: "Spotify", url: "https://open.spotify.com/playlist/own", tracks: null },
   ]);
 });
 
@@ -109,9 +109,9 @@ test("setListenLinks carries each playlist's track count; SwingStation shares Sp
   const spotify = [{ name: "2026-11-26 The Open", url: "https://open.spotify.com/playlist/byname", tracks_total: 5 }];
   const tidal = [{ name: "2026-11-26 The Open", url: "https://tidal.com/playlist/t1", tracks_total: 0 }];
   assert.deepEqual(setListenLinks(set, spotify, tidal), [
-    { label: "Spotify", url: "https://open.spotify.com/playlist/own", tracks: 5 },
     { label: "TIDAL", url: "https://tidal.com/playlist/t1", tracks: 0 },
     { label: "SwingStation", url: "https://swingstation.app/p/1", tracks: 5 },
+    { label: "Spotify", url: "https://open.spotify.com/playlist/own", tracks: 5 },
   ]);
 });
 

@@ -84,9 +84,9 @@ export interface ListenLink {
 }
 
 /**
- * A set's links to each service that has it, Spotify first: the set's own
- * Spotify playlist URL, else the Spotify playlist of its name; the TIDAL
- * playlist of its name; its SwingStation page. Empty when none has it.
+ * A set's links to each service that has it, in this order: the TIDAL
+ * playlist of its name; its SwingStation page; the set's own Spotify
+ * playlist URL, else the Spotify playlist of its name. Empty when none has it.
  * The set page and the set list both show these.
  *
  * Each link carries its playlist's track count. SwingStation plays the
@@ -102,9 +102,9 @@ export function setListenLinks(
   const tidal = playlistRow(tidalRows, name);
   const spotifyTracks = spotify?.tracks ?? null;
   const links: [ListenLink["label"], string | null, number | null][] = [
-    ["Spotify", safeUrl(set.spotify_playlist_url) ?? spotify?.url ?? null, spotifyTracks],
     ["TIDAL", tidal?.url ?? null, tidal?.tracks ?? null],
     ["SwingStation", safeUrl(set.swingstation_url), spotifyTracks],
+    ["Spotify", safeUrl(set.spotify_playlist_url) ?? spotify?.url ?? null, spotifyTracks],
   ];
   return links
     .filter((link): link is [ListenLink["label"], string, number | null] => link[1] !== null)
