@@ -3,7 +3,14 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { playlistUrl, setListenLinks, setPlaylistName, swingStationLine } from "../../src/lib/playlists.ts";
+import {
+  listenLinkNodes,
+  playlistUrl,
+  serviceLine,
+  setListenLinks,
+  setPlaylistName,
+  swingStationLine,
+} from "../../src/lib/playlists.ts";
 
 test("setPlaylistName is the source_file without .csv", () => {
   assert.equal(
@@ -59,9 +66,9 @@ test("setListenLinks gives each service that has the set, Spotify first", () => 
   const spotify = [{ name: "2026-12-12 Social", url: "https://open.spotify.com/playlist/byname" }];
   const tidal = [{ name: "2026-12-12 Social", url: "https://tidal.com/playlist/t1" }];
   assert.deepEqual(setListenLinks(set, spotify, tidal), [
-    { label: "Spotify", url: "https://open.spotify.com/playlist/own" },
-    { label: "TIDAL", url: "https://tidal.com/playlist/t1" },
-    { label: "SwingStation", url: "https://swingstation.app/sets/1" },
+    { label: "Spotify", url: "https://open.spotify.com/playlist/own", tracks: null },
+    { label: "TIDAL", url: "https://tidal.com/playlist/t1", tracks: null },
+    { label: "SwingStation", url: "https://swingstation.app/sets/1", tracks: null },
   ]);
 });
 
@@ -69,7 +76,7 @@ test("setListenLinks falls back to the Spotify playlist of the set's name", () =
   const set = { source_file: "2026-12-12 Social.csv", spotify_playlist_url: null };
   const spotify = [{ name: "2026-12-12 Social", url: "https://open.spotify.com/playlist/byname" }];
   assert.deepEqual(setListenLinks(set, spotify, []), [
-    { label: "Spotify", url: "https://open.spotify.com/playlist/byname" },
+    { label: "Spotify", url: "https://open.spotify.com/playlist/byname", tracks: null },
   ]);
 });
 
@@ -91,4 +98,61 @@ test("playlistUrl finds a service's Radio playlist for the Listen page", () => {
     { name: "Radio", url: "https://tidal.com/playlist/radio" },
   ];
   assert.equal(playlistUrl(rows, "Radio"), "https://tidal.com/playlist/radio");
+});
+
+test("setListenLinks carries each playlist's track count; SwingStation shares Spotify's", () => {
+  const set = {
+    source_file: "2026-11-26 The Open",
+    spotify_playlist_url: "https://open.spotify.com/playlist/own",
+    swingstation_url: "https://swingstation.app/p/1",
+  };
+  const spotify = [{ name: "2026-11-26 The Open", url: "https://open.spotify.com/playlist/byname", tracks_total: 5 }];
+  const tidal = [{ name: "2026-11-26 The Open", url: "https://tidal.com/playlist/t1", tracks_total: 0 }];
+  assert.deepEqual(setListenLinks(set, spotify, tidal), [
+    { label: "Spotify", url: "https://open.spotify.com/playlist/own", tracks: 5 },
+    { label: "TIDAL", url: "https://tidal.com/playlist/t1", tracks: 0 },
+    { label: "SwingStation", url: "https://swingstation.app/p/1", tracks: 5 },
+  ]);
+});
+
+test("setListenLinks gives no count for a non-count tracks_total", () => {
+  const tidal = [{ name: "A", url: "https://tidal.com/playlist/t1", tracks_total: "12" }];
+  assert.deepEqual(setListenLinks({ source_file: "A" }, [], tidal), [
+    { label: "TIDAL", url: "https://tidal.com/playlist/t1", tracks: null },
+  ]);
+});
+
+test("serviceLine counts the set playlists and the radio's tracks", () => {
+  const rows = [
+    { name: "2026-12-04 Swingle Bell Rock", tracks_total: 27 },
+    { name: "2026-12-05 Swingle Bell Rock", tracks_total: 27 },
+    { name: "Radio", tracks_total: 200 },
+  ];
+  assert.equal(serviceLine(rows), "2 playlists · radio 200 tracks");
+  assert.equal(serviceLine([{ name: "A" }]), "1 playlist");
+  assert.equal(serviceLine([{ name: "Radio", tracks_total: 1 }]), "0 playlists · radio 1 track");
+});
+
+test("serviceLine is null with no playlists", () => {
+  assert.equal(serviceLine([]), null);
+  assert.equal(serviceLine(null), null);
+});
+
+test("swingStationLine leads with the sets published", () => {
+  assert.equal(swingStationLine({ sets: 10, plays: 10, likes: 2, followers: 0 }), "10 sets · 10 plays · 2 likes");
+});
+
+// The least of a Document listenLinkNodes uses: createElement for the count.
+const fakeDoc = { createElement: () => ({ className: "", textContent: "" }) };
+
+test("listenLinkNodes shows the service, its count, then the arrow", () => {
+  const nodes = listenLinkNodes({ label: "TIDAL", url: "https://tidal.com/x", tracks: 29 }, fakeDoc);
+  assert.equal(nodes.length, 3);
+  assert.equal(nodes[0], "TIDAL");
+  assert.equal(nodes[1].textContent, " 29");
+  assert.equal(nodes[2], " ↗");
+});
+
+test("listenLinkNodes leaves the count out when unknown", () => {
+  assert.deepEqual(listenLinkNodes({ label: "Spotify", url: "https://x", tracks: null }, fakeDoc), ["Spotify", " ↗"]);
 });
