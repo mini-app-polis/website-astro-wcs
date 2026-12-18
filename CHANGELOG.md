@@ -1,3 +1,10 @@
+# [2.35.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.34.0...v2.35.0) (2026-12-18)
+
+
+### Features
+
+* **listen:** show per-source track counts on set links and give Listen cards one shape ([8a43737](https://github.com/mini-app-polis/website-astro-wcs/commit/8a437379e0bf5c694cc2432abc2fe8ff13b178f4))
+
 # [2.34.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.33.0...v2.34.0) (2026-12-17)
 
 
