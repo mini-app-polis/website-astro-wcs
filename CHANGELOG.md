@@ -1,3 +1,10 @@
+# [2.36.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.35.0...v2.36.0) (2026-12-18)
+
+
+### Features
+
+* **sets:** order set links TIDAL, SwingStation, then Spotify ([fa1fa52](https://github.com/mini-app-polis/website-astro-wcs/commit/fa1fa52cf28886c72c74ba9a8cb90e6a60dd7510))
+
 # [2.35.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.34.0...v2.35.0) (2026-12-18)
 
 
