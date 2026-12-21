@@ -40,7 +40,7 @@ const apiBase = getApiBase();
 </Page>
 
 <script type="module">
-  import { listenLinkNodes, setListenLinks } from "../../lib/playlists";
+  import { listenLinkNodes, setDetail, setListenLinks } from "../../lib/playlists";
 
   const root = document.querySelector("[data-set-detail]");
   const base = (root?.dataset.apiBase ?? "").replace(/\/$/, "");
@@ -151,9 +151,11 @@ const apiBase = getApiBase();
       const set = (await res.json())?.data;
       if (!set) return fail("Set not found.");
 
-      document.title = `${set.venue} — Kaiano Levine`;
+      const detail = setDetail(set);
+      const title = detail ? `${set.venue} – ${detail}` : set.venue;
+      document.title = `${title} — Kaiano Levine`;
       const heading = document.querySelector("h1");
-      if (heading) heading.textContent = set.venue;
+      if (heading) heading.textContent = title;
       if (set.set_date) dateEl.textContent = dateFmt.format(new Date(set.set_date));
 
       renderTracks(set.tracks ?? []);
