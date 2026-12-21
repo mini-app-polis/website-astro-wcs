@@ -1,3 +1,9 @@
+# [2.38.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.37.0...v2.38.0) (2026-12-21)
+
+### Features
+
+* **sets:** show a set's detail beside its venue ([44f8d4b](https://github.com/mini-app-polis/website-astro-wcs/commit/44f8d4b484048aad84eeef9375a0e99c77186e24))
+
 # [2.37.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.36.1...v2.37.0) (2026-12-21)
 
 

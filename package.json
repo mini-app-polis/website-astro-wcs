@@ -1,6 +1,6 @@
 {
   "name": "website-astro-wcs",
-  "version": "2.37.0",
+  "version": "2.38.0",
   "private": true,
   "scripts": {
     "dev": "astro dev",
