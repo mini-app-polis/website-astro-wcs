@@ -1,3 +1,10 @@
+# [2.37.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.36.1...v2.37.0) (2026-12-21)
+
+
+### Features
+
+* **listen:** link the SwingStation DJ profile ([ff1133e](https://github.com/mini-app-polis/website-astro-wcs/commit/ff1133e27433f02325f917a89d036759e268bc7b))
+
 ## [2.36.1](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.36.0...v2.36.1) (2026-12-20)
 
 
