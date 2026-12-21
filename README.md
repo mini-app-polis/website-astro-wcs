@@ -33,8 +33,8 @@ is required, in [`.env.example`](.env.example). All are read at build time and b
 |---|---|
 | `/` | Hero + StatsBar + feature cards |
 | `/dj-marvel` | DJ links hub |
-| `/sets` | Year filter + paginated set list |
-| `/sets/detail?id=<id>` | Set detail + track table |
+| `/sets` | Year filter + paginated set list; text after a spaced dash in a set's `source_file` (`2027-01-15 MADjam - Novice Finals`) shows beside its venue |
+| `/sets/detail?id=<id>` | Set detail + track table, titled with the venue and that same detail |
 | `/sets/collection` | Complete collection — every song, by years played |
 | `/sets/summary` | Annual summary |
 | `/live` | Last 50 live plays |
