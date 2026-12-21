@@ -61,7 +61,7 @@ const {
   </div>
 
   <script type="module">
-    import { listenLinkNodes, setListenLinks } from "../lib/playlists";
+    import { listenLinkNodes, setDetail, setListenLinks } from "../lib/playlists";
 
     async function fetchSets(params = {}) {
       const BASE = document.documentElement.dataset.apiUrl || "";
@@ -186,6 +186,13 @@ const {
         const venue = document.createElement("div");
         venue.className = "truncate text-sm font-medium text-slate-100";
         venue.textContent = s.venue;
+        const detail = setDetail(s);
+        if (detail) {
+          const extra = document.createElement("span");
+          extra.className = "ml-2 font-normal text-slate-400";
+          extra.textContent = detail;
+          venue.append(extra);
+        }
 
         row.appendChild(date);
         open.appendChild(venue);

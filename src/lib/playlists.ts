@@ -30,6 +30,20 @@ export function setPlaylistName(set: SetLike): string | null {
   return date && venue ? `${date} ${venue}` : null;
 }
 
+/**
+ * What tells a set apart from its venue's others that day: the text after a
+ * spaced dash in its name ("2027-01-15 MADjam - Novice Finals"), which
+ * music-history-cog leaves out of the venue. Null when there is none.
+ */
+export function setDetail(set: SetLike): string | null {
+  const match = /^\d{4}-\d{2}-\d{2}(?:-\d{2})?\s+\S.*?\s+[-–—]\s+(\S.*)$/.exec(
+    setPlaylistName(set) ?? "",
+  );
+  const detail = match?.[1] ?? null;
+  // A venue that itself holds the dash already shows it.
+  return detail && !(set.venue ?? "").includes(detail) ? detail : null;
+}
+
 /** The playlist named ``name`` among ``rows`` with a usable URL, or null. */
 function playlistRow(rows: unknown, name: string | null): { url: string; tracks: number | null } | null {
   if (!name || !Array.isArray(rows)) return null;

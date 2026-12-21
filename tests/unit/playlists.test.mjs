@@ -7,6 +7,7 @@ import {
   listenLinkNodes,
   playlistUrl,
   serviceLine,
+  setDetail,
   setListenLinks,
   setPlaylistName,
   swingStationLine,
@@ -26,6 +27,16 @@ test("setPlaylistName falls back to date and venue", () => {
     "2026-12-12 Social",
   );
   assert.equal(setPlaylistName({ source_file: "", set_date: "", venue: "Social" }), null);
+});
+
+test("setDetail is what follows a spaced dash in the set's name", () => {
+  const detail = (source_file, venue = "MADjam") => setDetail({ source_file, venue });
+  assert.equal(detail("2027-01-15 MADjam - Novice Finals"), "Novice Finals");
+  assert.equal(detail("2027-01-15-02 MADjam - Finals - Part 2.csv"), "Finals - Part 2");
+  assert.equal(detail("2027-01-15 MADjam"), null);
+  assert.equal(detail("2027-01-15 Tri-State Swing", "Tri-State Swing"), null);
+  assert.equal(detail("2027-01-15 MADjam - Finals", "MADjam - Finals"), null);
+  assert.equal(detail(null), null);
 });
 
 test("playlistUrl finds the playlist of that exact name", () => {
