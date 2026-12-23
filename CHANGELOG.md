@@ -1,3 +1,9 @@
+## [2.38.2](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.38.1...v2.38.2) (2026-12-23)
+
+### Bug Fixes
+
+* **review:** address the review's findings on [#129](https://github.com/mini-app-polis/website-astro-wcs/issues/129) ([2406cf4](https://github.com/mini-app-polis/website-astro-wcs/commit/2406cf4563bd3cc64b159bd2c491b561b4d7a9d0))
+
 ## [2.38.1](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.38.0...v2.38.1) (2026-12-23)
 
 ### Bug Fixes
