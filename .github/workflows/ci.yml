@@ -46,10 +46,12 @@ jobs:
       # them end up in public HTML and JavaScript. The repository variables
       # are synced from Doppler by mini-app-polis/infra (doppler/github.tf).
       site-build-env: |
+        GOOGLE_CALENDAR_PUBLIC_API_KEY=${{ vars.GOOGLE_CALENDAR_PUBLIC_API_KEY }}
         PUBLIC_API_URL=${{ vars.PUBLIC_API_URL_PRODUCTION }}
         PUBLIC_CLERK_PUBLISHABLE_KEY=${{ vars.PUBLIC_CLERK_PUBLISHABLE_KEY_PRODUCTION }}
         PUBLIC_TURNSTILE_SITE_KEY=${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
       site-build-env-development: |
+        GOOGLE_CALENDAR_PUBLIC_API_KEY=${{ vars.GOOGLE_CALENDAR_PUBLIC_API_KEY }}
         PUBLIC_API_URL=${{ vars.PUBLIC_API_URL_DEVELOPMENT }}
         PUBLIC_CLERK_PUBLISHABLE_KEY=${{ vars.PUBLIC_CLERK_PUBLISHABLE_KEY_DEVELOPMENT }}
         PUBLIC_TURNSTILE_SITE_KEY=${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
@@ -66,7 +68,8 @@ jobs:
   #   - is built to call this environment's API (<html data-api-url>), and the
   #     API answers /health;
   #   - carries this environment's Clerk key, pk_test_ on dev and pk_live_ in
-  #     production, never the other.
+  #     production, never the other;
+  #   - carries the Google Calendar key the Locate page reads its events with.
   # All of it is read-only, so it runs against production too.
   smoke:
     needs: pipeline
@@ -124,6 +127,11 @@ jobs:
           [ -n "$keys" ] || fail "No Clerk publishable key found in the sign-in page's scripts."
           if grep -q "^$WRONG_CLERK_KEY" <<<"$keys"; then fail "The site is built with a $WRONG_CLERK_KEY Clerk key; this environment needs $CLERK_KEY."; fi
           grep -q "^$CLERK_KEY" <<<"$keys" || fail "The site is not built with a $CLERK_KEY Clerk key."
+
+          # A Google API key: AIza plus 35 characters, a prop of the calendar.
+          locate=$(get /locate/) || fail "$SITE/locate/ did not load."
+          grep -qE 'AIza[0-9A-Za-z_-]{35}' <<<"$locate" \
+            || fail "$SITE/locate/ carries no Google Calendar key — GOOGLE_CALENDAR_PUBLIC_API_KEY comes from a repository variable synced from Doppler by mini-app-polis/infra."
 
           curl -fsS -o /dev/null --retry 3 "$API/health" || fail "$API/health did not answer."
           echo "Site OK at $SITE (calls $API)"

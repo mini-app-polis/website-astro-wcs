@@ -27,7 +27,7 @@ export default defineConfig({
     "/book-now": "/booking/lessons",
     "/spotify": "/listen",
   },
-  integrations: [requireEnv(["PUBLIC_API_URL", "PUBLIC_TURNSTILE_SITE_KEY"]), clerk(), preact()],
+  integrations: [requireEnv(["PUBLIC_API_URL", "PUBLIC_TURNSTILE_SITE_KEY", "GOOGLE_CALENDAR_PUBLIC_API_KEY"]), clerk(), preact()],
   vite: {
     plugins: [tailwindcss()],
   },
