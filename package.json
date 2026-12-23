@@ -24,6 +24,6 @@
     "typescript": "^6.0.3"
   },
   "overrides": {
-    "domutils@>=3.0.0 <4.1.0": "^4.1.0"
+    "domutils": "^4.1.0"
   }
 }
