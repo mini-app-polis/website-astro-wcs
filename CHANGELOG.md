@@ -1,3 +1,10 @@
+## [2.38.1](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.38.0...v2.38.1) (2026-12-23)
+
+### Bug Fixes
+
+* **deps:** apply the domutils override to every copy so npm ci installs ([18c0a4f](https://github.com/mini-app-polis/website-astro-wcs/commit/18c0a4f29e0b84f1b32a901de5471e7b8f0450ca))
+* **deps:** patch vulnerable dependencies (domutils) ([2383b99](https://github.com/mini-app-polis/website-astro-wcs/commit/2383b995ce12a0823a2b31a602b9d57af11ef019))
+
 # [2.38.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.37.0...v2.38.0) (2026-12-21)
 
 ### Features
