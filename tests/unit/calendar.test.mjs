@@ -84,6 +84,10 @@ test("details keep their lines and links and lose their tags", () => {
     "Doors at 7 & lesson at 8\n\nTickets (https://a.example/x) 'til 9",
   );
   assert.equal(plainText('<a href="https://a.example">https://a.example</a>'), "https://a.example");
+  assert.equal(plainText('<a href="https://a.example?a=1&amp;b=2"><b>Go</b></a>'), "Go (https://a.example?a=1&b=2)");
+  assert.equal(plainText('<a href="https://a.example"></a> <a name="x">here</a>'), "https://a.example here");
+  // Taking a tag out never makes another: what is left is text.
+  assert.equal(plainText("<scr<b>ipt>alert(1)</scr</b>ipt>"), "ipt>alert(1)ipt>");
   assert.equal(plainText("under 5 < 6 &bogus; &#9999999999;"), "under 5 < 6 &bogus; &#9999999999;");
   assert.deepEqual(linkParts("See https://a.example/x). Bye"), [
     { text: "See " },

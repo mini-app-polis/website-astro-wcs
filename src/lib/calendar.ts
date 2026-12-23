@@ -74,24 +74,44 @@ const ENTITIES: Record<string, string> = {
   nbsp: " ",
 };
 
+/** Tags that end a line. */
+const LINE_ENDS = new Set(["br", "/p", "/div", "/li"]);
+
+/** Text with its HTML entities as the characters they stand for. */
+function decoded(text: string): string {
+  return text.replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (all, dec, hex, name) => {
+    if (name) return ENTITIES[name.toLowerCase()] ?? all;
+    const code = dec ? Number(dec) : Number.parseInt(hex, 16);
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
+  });
+}
+
 /** An event's description as text. Google keeps HTML in it: line breaks and
- * the address behind each link are kept, every other tag is dropped. The
- * result is still only text, for the page to escape as it does any other. */
+ * the address behind each link are kept, every other tag is left out. It is
+ * read once from start to end, keeping only what is between tags. The result
+ * is still only text, for the page to escape as it does any other. */
 export function plainText(html: string): string {
-  return html
-    .replace(/<a\b[^>]*?href\s*=\s*["']([^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi, (_all, href, label) => {
-      const text = String(label).replace(/<[^>]*>/g, "").trim();
-      return !text || text === href ? href : `${text} (${href})`;
-    })
-    .replace(/<(br|\/p|\/div|\/li)\b[^>]*>/gi, "\n")
-    .replace(/<\/?[a-z][^>]*>/gi, "")
-    .replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (all, dec, hex, name) => {
-      if (name) return ENTITIES[name.toLowerCase()] ?? all;
-      const code = dec ? Number(dec) : Number.parseInt(hex, 16);
-      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
-    })
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  let text = "";
+  // The link being read: its address, and where its own text starts.
+  let link: { href: string; from: number } | null = null;
+  // Split on a group, so every odd piece is a tag.
+  html.split(/(<\/?[a-z][^>]*>)/i).forEach((piece, index) => {
+    if (index % 2 === 0) {
+      text += decoded(piece);
+      return;
+    }
+    const name = /^<(\/?[a-z][a-z0-9]*)/i.exec(piece)?.[1].toLowerCase() ?? "";
+    if (LINE_ENDS.has(name)) text += "\n";
+    const href = name === "a" ? /\bhref\s*=\s*["']([^"']*)["']/i.exec(piece)?.[1] : undefined;
+    if (href) link = { href: decoded(href), from: text.length };
+    if (name === "/a" && link) {
+      const label = text.slice(link.from).trim();
+      if (!label) text += link.href;
+      else if (label !== link.href) text += ` (${link.href})`;
+      link = null;
+    }
+  });
+  return text.replace(/\n{3,}/g, "\n\n").trim();
 }
 
 export type TextPart = { text: string; href?: string };
