@@ -1,3 +1,13 @@
+# [2.39.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.38.2...v2.39.0) (2026-12-23)
+
+### Bug Fixes
+
+* **locate:** read an event's description without pattern-stripping its tags ([608722b](https://github.com/mini-app-polis/website-astro-wcs/commit/608722bd94dc549b31c489315757128adc80c7e8))
+
+### Features
+
+* **locate:** show the calendar in the site's own style, by month or list ([b47f11c](https://github.com/mini-app-polis/website-astro-wcs/commit/b47f11ca3b0918801e2daa0cda3802a8eda2ca7f))
+
 ## [2.38.2](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.38.1...v2.38.2) (2026-12-23)
 
 ### Bug Fixes
