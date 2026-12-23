@@ -48,7 +48,7 @@ is required, in [`.env.example`](.env.example). All are read at build time and b
 | `/admin/users`, `/admin/notes`, `/admin/notes/detail` | Admin pages (`/admin` redirects to `/admin/users`) |
 | `/sign-in` | Clerk sign-in |
 | `/booking` | Booking index + `/booking/lessons` + `/booking/press-kit` |
-| `/locate` | Google Calendar embed |
+| `/locate` | Where Kaiano is dancing and DJing: a Month and a List view of his public Google Calendar, read by the browser |
 | `/contact` | Contact form → api-kaianolevine-com |
 | `/survey` | Survey form → api-kaianolevine-com |
 | `/listen` | The DJ's music on Spotify, TIDAL and SwingStation: profile, radio playlists, SwingStation numbers |
