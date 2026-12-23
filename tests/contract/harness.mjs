@@ -52,7 +52,7 @@ const READY_PATH = "/v1/evaluations?limit=1";
  * Wait for the API to be up. The development API and its database sleep when
  * idle, and the first requests after a wake can hang or answer 5xx while they
  * boot, so the suite waits here once rather than failing whichever test runs
- * first. The same rule as common-python-utils' wait_until_ready.
+ * first. The same readiness rule as the common-python-utils test harness.
  */
 export async function waitUntilReady(limitMs = 180_000) {
   const giveUpAt = Date.now() + limitMs;
