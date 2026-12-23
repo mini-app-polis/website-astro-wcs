@@ -45,6 +45,34 @@ function resolveApiUrl() {
 
 export const API = resolveApiUrl();
 
+/** Public and answered from the database, so an answer means both are up. */
+const READY_PATH = "/v1/evaluations?limit=1";
+
+/**
+ * Wait for the API to be up. The development API and its database sleep when
+ * idle, and the first requests after a wake can hang or answer 5xx while they
+ * boot, so the suite waits here once rather than failing whichever test runs
+ * first. The same rule as common-python-utils' wait_until_ready.
+ */
+export async function waitUntilReady(limitMs = 180_000) {
+  const giveUpAt = Date.now() + limitMs;
+  let last;
+  for (let delay = 1_000; ; delay = Math.min(delay * 2, 15_000)) {
+    try {
+      const res = await fetch(`${API}${READY_PATH}`, { signal: AbortSignal.timeout(30_000) });
+      await res.body?.cancel();
+      if (res.status < 500) return;
+      last = `HTTP ${res.status}`;
+    } catch (e) {
+      last = String(e);
+    }
+    if (Date.now() + delay > giveUpAt) {
+      throw new Error(`${API} was not ready after ${limitMs / 1000}s (last: ${last}) at ${READY_PATH}`);
+    }
+    await new Promise((r) => setTimeout(r, delay));
+  }
+}
+
 /** Call the API. Returns the status, headers and parsed JSON body (or null). */
 export async function call(path, init = {}) {
   const res = await fetch(`${API}${path}`, {
