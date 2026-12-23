@@ -5,9 +5,11 @@
 // it here; when it stops, remove it. See harness.mjs for the guard and why
 // this suite is read-only.
 
-import { test } from "node:test";
+import { before, test } from "node:test";
 import assert from "node:assert/strict";
-import { call, expectData, expectError, expectRows, expectShape } from "./harness.mjs";
+import { call, expectData, expectError, expectRows, expectShape, waitUntilReady } from "./harness.mjs";
+
+before(() => waitUntilReady());
 
 // src/lib/api.ts SetListItem — SetsList.astro reads id, set_date, venue, track_count.
 const SET = {
