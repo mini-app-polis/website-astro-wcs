@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { driveFileUrl, safeUrl } from "../../src/lib/url.ts";
+import { driveFileUrl, pagePath, safeUrl } from "../../src/lib/url.ts";
 
 test("safeUrl returns http and https URLs unchanged", () => {
   assert.equal(safeUrl("https://open.spotify.com/playlist/x"), "https://open.spotify.com/playlist/x");
@@ -42,4 +42,17 @@ test("driveFileUrl is the file's Drive page, its id encoded", () => {
     "https://drive.google.com/file/d/1FQxbGS9T8VsDrSeilUWhQ-aMYRhHddI5/view",
   );
   assert.equal(driveFileUrl("a/b"), "https://drive.google.com/file/d/a%2Fb/view");
+});
+
+test("pagePath is a page's address, whichever way the build names it", () => {
+  for (const [built, address] of [
+    ["/index.html", "/"],
+    ["/", "/"],
+    ["/sets.html", "/sets"],
+    ["/sets", "/sets"],
+    ["/sets/", "/sets"],
+    ["/sets/collection.html", "/sets/collection"],
+  ]) {
+    assert.equal(pagePath(built), address);
+  }
 });

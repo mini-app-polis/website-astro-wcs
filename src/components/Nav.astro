@@ -1,7 +1,9 @@
 ---
 import { Show, UserButton } from "@clerk/astro/components";
 
-const { pathname } = Astro.url;
+import { pagePath } from "../lib/url";
+
+const pathname = pagePath(Astro.url.pathname);
 
 // Admin items are always rendered, always hidden, and revealed client-side
 // once the API has confirmed the caller. There is no server pass to do it here

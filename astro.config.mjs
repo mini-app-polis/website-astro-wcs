@@ -23,6 +23,10 @@ import requireEnv from "./integrations/require-env.mjs";
 export default defineConfig({
   site: "https://wcs.kaianolevine.com",
   output: "static",
+  // Addresses have no slash at the end: each page is one file (sets.html),
+  // which Cloudflare Pages serves at /sets, redirecting /sets/ to it.
+  trailingSlash: "never",
+  build: { format: "file" },
   redirects: {
     "/book-now": "/booking/lessons",
     "/spotify": "/listen",
