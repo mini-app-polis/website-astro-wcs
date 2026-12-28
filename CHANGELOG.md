@@ -1,3 +1,9 @@
+## [2.39.1](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.39.0...v2.39.1) (2026-12-28)
+
+### Bug Fixes
+
+* **deps:** bump the dependencies group with 2 updates ([0853e0b](https://github.com/mini-app-polis/website-astro-wcs/commit/0853e0be0366d090d1d0e655678fd45e83ceebba))
+
 # [2.39.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.38.2...v2.39.0) (2026-12-23)
 
 ### Bug Fixes
