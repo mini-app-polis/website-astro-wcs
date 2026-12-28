@@ -1,3 +1,9 @@
+# [2.40.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.39.1...v2.40.0) (2026-12-28)
+
+### Features
+
+* **links:** keep each page's selections in its URL ([328c287](https://github.com/mini-app-polis/website-astro-wcs/commit/328c287560f374bc00f6596e5d9b9a6b6ebc51b2))
+
 ## [2.39.1](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.39.0...v2.39.1) (2026-12-28)
 
 ### Bug Fixes
