@@ -314,6 +314,27 @@ test("POST /v1/discovery/songs/{id}/skip without a token refuses with 401", asyn
   expectError(res, path, 401);
 });
 
+// The /admin/links editor. It reads the list from its flag, and saves it with
+// a PATCH that the API must refuse without a token.
+const LINKS_FLAG = "flags.pages.links.links";
+
+test("GET /v1/flags — the links page's list, as the editor reads it", async () => {
+  const path = "/v1/flags";
+  const flag = expectData(await call(path), path).find((f) => f.name === LINKS_FLAG);
+  assert.ok(flag, `${path} has no ${LINKS_FLAG}`);
+  assert.ok(Array.isArray(JSON.parse(flag.value)), `${LINKS_FLAG} is not a list`);
+});
+
+test("PATCH /v1/flags/{name} without a token refuses with 401", async () => {
+  const path = `/v1/flags/${LINKS_FLAG}`;
+  const res = await call(path, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ enabled: true, value: "[]" }),
+  });
+  expectError(res, path, 401);
+});
+
 // The lessons page's booking flow (VN-7). It reads a type's open times, its
 // length, cancellation policy and price options, and books with a Turnstile
 // token. Without a token the API must refuse before asking YouCanBookMe to

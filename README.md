@@ -46,6 +46,7 @@ is required, in [`.env.example`](.env.example). All are read at build time and b
 | `/wiki`, `/wiki/page?slug=<slug>` | The WCS wiki: page documents from wiki-curator-cog, filtered by the API to the sources the reader can see |
 | `/admin/wiki`, `/admin/wiki/page?slug=<slug>` | Every wiki page, private citations marked; `?as=public` shows what a reader with no grants sees |
 | `/admin/users`, `/admin/notes`, `/admin/notes/detail` | Admin pages (`/admin` redirects to `/admin/users`) |
+| `/admin/links` | Editor for the list on links.kaianolevine.com, kept in the API flag `flags.pages.links.links`; a save shows there at once |
 | `/sign-in` | Clerk sign-in |
 | `/booking` | Booking index + `/booking/lessons` + `/booking/press-kit` |
 | `/locate` | Where Kaiano is dancing and DJing: a Month and a List view of his public Google Calendar, read by the browser |
