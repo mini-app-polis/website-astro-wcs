@@ -1,0 +1,14 @@
+---
+import Page from "../../layouts/Page.astro";
+import LinksEditor from "../../components/LinksEditor";
+import { getApiBase } from "../../lib/api";
+
+// The editor for links.kaianolevine.com. No gate here, by design:
+// authorization is the API's decision (config.flags.write).
+// See docs/STATIC-AUTH-OFFLOAD.md.
+const apiBase = getApiBase();
+---
+
+<Page title="Links Page" subtitle="What links.kaianolevine.com lists">
+  <LinksEditor client:load apiBase={apiBase ?? ""} />
+</Page>
