@@ -1,6 +1,7 @@
 /** @jsxImportSource preact */
 import { useEffect, useState } from "preact/hooks";
 import { getSessionToken } from "../lib/session";
+import { readParam, writeParams } from "../lib/url-state";
 import {
   LISTS,
   candidateQuestion,
@@ -108,7 +109,12 @@ function Row({
 
 export default function DiscoveryLists({ apiBase }: Props) {
   const base = apiBase.replace(/\/$/, "");
-  const [list, setList] = useState<ListName>("to-buy");
+  // The list in the URL, read after mounting: the buttons are rendered at
+  // build, and hydrating does not correct what differs.
+  const [list, setList] = useState<ListName | null>(null);
+  useEffect(() => {
+    setList(LISTS.find((l) => l.name === readParam("list"))?.name ?? "to-buy");
+  }, []);
   const [state, setState] = useState<State>({ kind: "loading" });
   const [items, setItems] = useState<ListItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -140,6 +146,7 @@ export default function DiscoveryLists({ apiBase }: Props) {
   }
 
   useEffect(() => {
+    if (!list) return;
     setState({ kind: "loading" });
     load(list, 0);
   }, [list]);
@@ -151,7 +158,7 @@ export default function DiscoveryLists({ apiBase }: Props) {
       const err = await res.json().catch(() => null);
       return err?.error?.message ?? `The API answered ${res.status}.`;
     }
-    await load(list, 0);
+    if (list) await load(list, 0);
     return null;
   }
 
@@ -163,7 +170,10 @@ export default function DiscoveryLists({ apiBase }: Props) {
         {LISTS.map((l) => (
           <button
             class={`${BTN} ${l.name === list ? "border-accent text-accent" : ""}`}
-            onClick={() => setList(l.name)}
+            onClick={() => {
+              setList(l.name);
+              writeParams({ list: l.name });
+            }}
           >
             {l.label}
           </button>
@@ -176,7 +186,7 @@ export default function DiscoveryLists({ apiBase }: Props) {
       {(state.kind === "refused" || state.kind === "failed") && (
         <p class="text-sm text-slate-400">{state.message}</p>
       )}
-      {state.kind === "ready" && (
+      {state.kind === "ready" && list && (
         <>
           <p class="text-sm text-slate-400">
             {total === 0 ? current.empty : `${total} ${total === 1 ? "song" : "songs"}.`}

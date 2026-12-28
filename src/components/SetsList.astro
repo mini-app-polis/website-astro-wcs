@@ -62,6 +62,7 @@ const {
 
   <script type="module">
     import { listenLinkNodes, setDetail, setListenLinks } from "../lib/playlists";
+    import { readParam, writeParams } from "../lib/url-state";
 
     async function fetchSets(params = {}) {
       const BASE = document.documentElement.dataset.apiUrl || "";
@@ -121,11 +122,15 @@ const {
       }
     }
 
-    // ?year= lets the summary page link back to the year it came from.
-    const yearParam = Number(new URLSearchParams(location.search).get("year"));
-    let selectedYear = Number.isInteger(yearParam) && yearParam > 0
-      ? yearParam
-      : Math.max(Number(initialYear), thisYear);
+    // ?year= is the year picked, or "all" (NaN here). The summary page links
+    // back to the year it came from with it.
+    const yearParam = readParam("year");
+    const yearAsked = Number(yearParam);
+    let selectedYear = yearParam === "all"
+      ? NaN
+      : Number.isInteger(yearAsked) && yearAsked > 0
+        ? yearAsked
+        : Math.max(Number(initialYear), thisYear);
     let offset = 0;
     let loading = false;
     let done = false;
@@ -338,6 +343,7 @@ const {
       if (!raw) return;
       const newYear = raw === "all" ? "all" : Number(raw);
       selectedYear = newYear === "all" ? NaN : newYear;
+      writeParams({ year: raw });
       setYear(newYear);
       loadSummary(selectedYear);
       done = false;

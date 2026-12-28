@@ -10,6 +10,7 @@ import {
   eventDays,
   eventWeeks,
   fetchMonth,
+  isMonth,
   linkParts,
   plainText,
   timeOn,
@@ -156,4 +157,9 @@ test("a month is read whole, page by page", async () => {
 test("a month Google refuses is an error, not an empty month", async () => {
   const refuse = async () => new Response("{}", { status: 403 });
   await assert.rejects(fetchMonth("c", "k", "2027-01", CT, refuse), /403/);
+});
+
+test("only a real month is taken from a link", () => {
+  assert.equal(isMonth("2027-01"), true);
+  for (const value of ["", "2027-13", "2027-1", "1999-01", "2027-01-15", "next"]) assert.equal(isMonth(value), false);
 });

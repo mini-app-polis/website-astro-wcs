@@ -105,10 +105,12 @@ const columns = [
 </Page>
 
 <script type="module">
+  import { parseSort, readParam, sortParam, writeParams } from "../../lib/url-state";
+
   const root = document.querySelector("[data-summary]");
   if (!root) throw new Error("[summary] missing [data-summary] wrapper");
   const base = (root.dataset.apiBase ?? "").replace(/\/$/, "");
-  const year = Number(new URLSearchParams(location.search).get("year"));
+  const year = Number(readParam("year"));
 
   const loadingEl = root.querySelector("[data-summary-loading]");
   const errorEl = root.querySelector("[data-summary-error]");
@@ -168,9 +170,15 @@ const columns = [
     "hidden whitespace-nowrap px-3 py-3 text-right font-mono text-slate-400 sm:table-cell",
   ];
   let songs = [];
-  let sortKey = "play_count";
-  let sortDesc = true;
-  let filterText = "";
+  // The list opens as its URL says: ?q= (the filter) and ?sort=.
+  const sortAsked = parseSort(
+    readParam("sort"),
+    [...songsRoot.querySelectorAll("[data-sort]")].map((btn) => btn.dataset.sort),
+  );
+  let sortKey = sortAsked?.key ?? "play_count";
+  let sortDesc = sortAsked?.descending ?? true;
+  let filterText = readParam("q");
+  songsRoot.querySelector("[data-songs-filter]").value = filterText;
 
   function songCells(r, i) {
     return [
@@ -246,10 +254,12 @@ const columns = [
     // Text columns start A→Z; numeric columns start highest first.
     sortDesc = key === sortKey ? !sortDesc : !["title", "artist", "genre"].includes(key);
     sortKey = key;
+    writeParams({ sort: sortParam(sortKey, sortDesc) });
     renderSongs();
   });
   songsRoot.querySelector("[data-songs-filter]").addEventListener("input", (e) => {
     filterText = e.target.value;
+    writeParams({ q: filterText.trim() });
     renderSongs();
   });
 

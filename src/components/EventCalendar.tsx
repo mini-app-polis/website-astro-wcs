@@ -6,6 +6,7 @@ import {
   eventDays,
   eventWeeks,
   fetchMonth,
+  isMonth,
   linkParts,
   monthLabel,
   monthOf,
@@ -15,11 +16,16 @@ import {
   type CalendarEvent,
   type EventDay,
 } from "../lib/calendar";
+import { readParam, writeParams } from "../lib/url-state";
 
 // Where Kaiano is dancing and DJing, from a public Google Calendar the browser
 // reads itself. A Month and a List view of one month at a time. An event opens
 // a dialog with its details; so does a day, with its events, where the month's
 // square has no room for them (a phone, or a busy day).
+//
+// The URL keeps the view picked, a month other than this one, and the event
+// that is open with its month, so any of them can be linked. Rendered in the
+// browser only, so the first state can come from it.
 
 type Props = {
   calendarId: string;
@@ -44,10 +50,17 @@ const LINK = "text-accent underline-offset-4 hover:underline";
 
 export default function EventCalendar({ calendarId, apiKey, timeZone, fallbackHref }: Props) {
   const today = dayOf(new Date(), timeZone);
-  const [view, setView] = useState<View>(() =>
-    window.matchMedia("(min-width: 640px)").matches ? "month" : "list",
+  const [view, setView] = useState<View>(
+    () =>
+      (readParam("view", ["month", "list"]) as View | "") ||
+      (window.matchMedia("(min-width: 640px)").matches ? "month" : "list"),
   );
-  const [month, setMonth] = useState(monthOf(today));
+  const [month, setMonth] = useState(() => {
+    const asked = readParam("month");
+    return isMonth(asked) ? asked : monthOf(today);
+  });
+  // The event a link names, until its month has been read.
+  const linked = useRef(readParam("event"));
   const [events, setEvents] = useState<CalendarEvent[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -79,6 +92,23 @@ export default function EventCalendar({ calendarId, apiKey, timeZone, fallbackHr
     const dialog = dialogEl.current;
     if (opened && !dialog?.open) dialog?.showModal();
   }, [opened]);
+
+  useEffect(() => {
+    if (!events || !linked.current) return;
+    const event = events.find((e) => e.id === linked.current);
+    linked.current = "";
+    if (event) setOpened({ event });
+  }, [events]);
+
+  const openId = opened && "event" in opened ? opened.event.id : linked.current;
+  useEffect(() => {
+    writeParams({ event: openId, month: openId || month !== monthOf(today) ? month : null });
+  }, [openId, month, events]);
+
+  function pickView(next: View) {
+    setView(next);
+    writeParams({ view: next });
+  }
 
   const days = events ? eventDays(events, month) : [];
   const past = showPast ? [] : days.filter((day) => day.key < today && month === monthOf(today));
@@ -256,10 +286,10 @@ export default function EventCalendar({ calendarId, apiKey, timeZone, fallbackHr
           </button>
         </div>
         <div class="flex items-center gap-2" role="group" aria-label="View">
-          <button type="button" class={PILL} aria-pressed={view === "month"} onClick={() => setView("month")}>
+          <button type="button" class={PILL} aria-pressed={view === "month"} onClick={() => pickView("month")}>
             Month
           </button>
-          <button type="button" class={PILL} aria-pressed={view === "list"} onClick={() => setView("list")}>
+          <button type="button" class={PILL} aria-pressed={view === "list"} onClick={() => pickView("list")}>
             List
           </button>
         </div>

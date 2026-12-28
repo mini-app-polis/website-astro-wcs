@@ -73,6 +73,11 @@ export function choiceLengths(choice: BookedHere): Length[] {
   return "lengths" in choice ? choice.lengths : [{ label: "", typeId: choice.typeId }];
 }
 
+/** What a link to a place is called (`?lesson=`): its booking type, its first when it has a length each. */
+export function choiceKey(choice: Choice): string | null {
+  return booksHere(choice) ? (choiceLengths(choice)[0]?.typeId ?? null) : null;
+}
+
 /** Several lengths' open times as one: every start any of them has, in
  * order, and for each start the types open then, in the lengths' order. */
 export function mergeAvailability(list: Availability[]): { slots: Slot[]; openAt: Map<string, string[]> } {

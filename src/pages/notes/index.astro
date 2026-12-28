@@ -16,6 +16,7 @@ const apiBase = getApiBase();
       <p class="text-slate-400 font-light">This section is private.</p>
       <a
         href="/sign-in"
+        data-sign-in-return
         class="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-2.5 font-mono text-xs font-medium uppercase tracking-widest text-canvas transition-opacity hover:opacity-90"
       >
         Sign in →
@@ -92,6 +93,7 @@ const apiBase = getApiBase();
 
       <script type="module">
   import { getSessionToken, guardedFetch } from "../../lib/session";
+  import { readParam, writeParams } from "../../lib/url-state";
         const BASE      = document.documentElement.dataset.apiUrl || "";
         const SESSION_TOKEN = (await getSessionToken()) ?? "";
 
@@ -296,6 +298,35 @@ const apiBase = getApiBase();
           return a;
         }
 
+        // The filters in the URL: ?type=, ?with= and ?instructor=. A private
+        // lesson's "with" is its students, whose names stay out of the URL, as
+        // does the search, which finds them too.
+        function shareableOrg(org) {
+          return allSources.some(s => s.session_type !== "private_lesson" && sourceWith(s) === org);
+        }
+
+        function writeFilters() {
+          writeParams({
+            type: selectedType,
+            with: shareableOrg(selectedOrg) ? selectedOrg : null,
+            instructor: selectedInstructor,
+          });
+        }
+
+        // A value with no button (a lesson since gone, or hidden) is no filter.
+        function applyFilters() {
+          const asked = (param, attr) => {
+            const wrap = document.querySelector(`[${attr}-buttons]`);
+            const options = [...wrap.querySelectorAll(`button[${attr}]`)].map(b => b.getAttribute(attr));
+            const value = readParam(param, options);
+            setButtonGroup(wrap, attr, value);
+            return value;
+          };
+          selectedType       = asked("type", "data-type");
+          selectedOrg        = asked("with", "data-org");
+          selectedInstructor = asked("instructor", "data-instructor");
+        }
+
         function render() {
           const filtered = filterSources(allSources);
 
@@ -352,6 +383,7 @@ const apiBase = getApiBase();
             hide(loadingEl);
             buildOrgButtons(allSources);
             buildInstructorButtons(allSources);
+            applyFilters();
             show(filtersEl);
             render();
           } catch {
@@ -364,6 +396,7 @@ const apiBase = getApiBase();
           if (e.target.tagName !== "BUTTON") return;
           selectedType = e.target.getAttribute("data-type") ?? "";
           setButtonGroup(e.currentTarget, "data-type", selectedType);
+          writeFilters();
           render();
         });
 
@@ -371,6 +404,7 @@ const apiBase = getApiBase();
           if (e.target.tagName !== "BUTTON") return;
           selectedOrg = e.target.getAttribute("data-org") ?? "";
           setButtonGroup(e.currentTarget, "data-org", selectedOrg);
+          writeFilters();
           render();
         });
 
@@ -378,6 +412,7 @@ const apiBase = getApiBase();
           if (e.target.tagName !== "BUTTON") return;
           selectedInstructor = e.target.getAttribute("data-instructor") ?? "";
           setButtonGroup(e.currentTarget, "data-instructor", selectedInstructor);
+          writeFilters();
           render();
         });
 

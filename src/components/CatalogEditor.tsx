@@ -1,6 +1,7 @@
 /** @jsxImportSource preact */
 import { useEffect, useRef, useState } from "preact/hooks";
 import { getSessionToken } from "../lib/session";
+import { readParam, writeParams } from "../lib/url-state";
 
 // The owner's catalog editor (deejay-cog ADR-0008, decision 7): find an
 // entry by title or artist, see its parts and how it is shown, edit any owned
@@ -137,13 +138,20 @@ export default function CatalogEditor({ apiBase }: Props) {
     params.set("version", f.version.trim());
     for (const a of lines(f.main_artists)) params.append("main_artists", a);
     for (const a of lines(f.featured_artists)) params.append("featured_artists", a);
-    return authed(`/v1/catalog/${id}/preview?${params}`);
+    return authed(`/v1/catalog/${encodeURIComponent(id)}/preview?${params}`);
   }
 
+  // The entry open is in the URL (?entry=), so it can be linked.
+  useEffect(() => {
+    const asked = readParam("entry");
+    if (asked) open(asked);
+  }, []);
+
   async function open(id: string) {
+    writeParams({ entry: id });
     setMode({ kind: "loading" });
     setMessage("");
-    const res = await fetch(`${base}/v1/catalog/${id}`);
+    const res = await fetch(`${base}/v1/catalog/${encodeURIComponent(id)}`);
     if (!res.ok) {
       setMode({ kind: "refused", message: `Could not read the entry (${res.status}).` });
       return;
@@ -285,6 +293,7 @@ export default function CatalogEditor({ apiBase }: Props) {
               class={BTN}
               onClick={() => {
                 setMode({ kind: "search" });
+                writeParams({ entry: null });
                 setEntry(null);
                 setForm(null);
                 setMessage("");

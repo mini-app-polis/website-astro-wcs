@@ -1,6 +1,7 @@
 /** @jsxImportSource preact */
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { getSessionToken, handleDenial } from "../lib/session";
+import { readParam, writeParams } from "../lib/url-state";
 import {
   KIND_LABELS,
   formatDate,
@@ -47,18 +48,16 @@ export default function WikiIndex({ apiBase, mode }: Props) {
     | { kind: "error"; message: string }
     | { kind: "ready"; pages: WikiPageSummary[] }
   >({ kind: "loading" });
-  const [query, setQuery] = useState(
-    typeof location !== "undefined"
-      ? (new URLSearchParams(location.search).get("q") ?? "")
-      : "",
-  );
-  const [kind, setKind] = useState("");
-  const [sort, setSort] = useState<"name" | "recent">("name");
+  // In the URL, so a view of the index can be linked.
+  const [query, setQuery] = useState(readParam("q"));
+  const [kind, setKind] = useState(readParam("kind", Object.keys(KIND_LABELS)));
+  const [sort, setSort] = useState<"name" | "recent">(readParam("sort") === "recent" ? "recent" : "name");
+  useEffect(() => {
+    writeParams({ q: query.trim(), kind, sort: sort === "recent" ? sort : null });
+  }, [query, kind, sort]);
   const [all, setAll] = useState(false);
   const asPublic =
-    mode === "admin" &&
-    typeof location !== "undefined" &&
-    new URLSearchParams(location.search).get("as") === "public";
+    mode === "admin" && readParam("as") === "public";
 
   useEffect(() => {
     if (!apiBase) {

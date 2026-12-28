@@ -82,5 +82,17 @@ const apiUrl = import.meta.env.PUBLIC_API_URL ?? "";
 
       <Footer />
     </div>
+
+    <script>
+      // A page that asks for sign-in marks its link: signing in from it, or
+      // from the menu, comes back to the page as it was linked.
+      import { signInPath } from "../lib/session";
+
+      if (document.querySelector("[data-sign-in-return]")) {
+        for (const link of document.querySelectorAll<HTMLAnchorElement>('a[href="/sign-in"]')) {
+          link.addEventListener("click", () => (link.href = signInPath()));
+        }
+      }
+    </script>
   </body>
 </html>
