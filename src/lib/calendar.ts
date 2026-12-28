@@ -172,6 +172,11 @@ export function toEvent(event: GoogleEvent, timeZone: string): CalendarEvent | n
   };
 }
 
+/** True for a month key ("2027-01"), as a link may carry one. */
+export function isMonth(value: string): boolean {
+  return /^2\d{3}-(0[1-9]|1[0-2])$/.test(value);
+}
+
 /** The events of ``month``, read from Google. Throws when they cannot be. */
 export async function fetchMonth(
   calendarId: string,

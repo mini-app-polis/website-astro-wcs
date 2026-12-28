@@ -69,6 +69,8 @@ const apiBase = getApiBase();
 </Page>
 
 <script type="module">
+  import { parseSort, readParam, sortParam, writeParams } from "../../lib/url-state";
+
   const root = document.querySelector("[data-collection]");
   if (!root) throw new Error("[collection] missing [data-collection] wrapper");
   const base = (root.dataset.apiBase ?? "").replace(/\/$/, "");
@@ -111,9 +113,12 @@ const apiBase = getApiBase();
 
   let songs = [];
   let years = [];
-  let sortKey = "play_count";
-  let sortDesc = true;
-  let filterText = "";
+  // Opened as its URL says: ?year=, ?q= (the filter) and ?sort=.
+  const sortAsked = parseSort(readParam("sort"), COLUMNS.map((c) => c.sort).filter(Boolean));
+  let sortKey = sortAsked?.key ?? "play_count";
+  let sortDesc = sortAsked?.descending ?? true;
+  let filterText = readParam("q");
+  filterInput.value = filterText;
   let yearFilter = null;
   let limit = PAGE;
 
@@ -230,16 +235,19 @@ const apiBase = getApiBase();
     // Text columns start A→Z; numeric columns start highest first.
     sortDesc = key === sortKey ? !sortDesc : !TEXT_KEYS.includes(key);
     sortKey = key;
+    writeParams({ sort: sortParam(sortKey, sortDesc) });
     limit = PAGE;
     render();
   });
   filterInput.addEventListener("input", (e) => {
     filterText = e.target.value;
+    writeParams({ q: filterText.trim() });
     limit = PAGE;
     render();
   });
   yearSelect.addEventListener("change", (e) => {
     yearFilter = e.target.value ? Number(e.target.value) : null;
+    writeParams({ year: e.target.value });
     limit = PAGE;
     render();
   });
@@ -265,6 +273,9 @@ const apiBase = getApiBase();
         opt.textContent = `Played in ${y}`;
         yearSelect.append(opt);
       }
+      const yearAsked = readParam("year", years.map(String));
+      yearSelect.value = yearAsked;
+      yearFilter = yearAsked ? Number(yearAsked) : null;
       const plays = songs.reduce((n, s) => n + s.play_count, 0);
       countEl.textContent = `${nf.format(songs.length)} songs`;
       statusEl.textContent = years.length

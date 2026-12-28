@@ -1,6 +1,7 @@
 /** @jsxImportSource preact */
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { getSessionToken, handleDenial } from "../lib/session";
+import { readParam, writeParams } from "../lib/url-state";
 import {
   KIND_LABELS,
   Markdown,
@@ -685,7 +686,14 @@ export default function WikiReview({ apiBase }: Props) {
   const choose = (t: Tab) => {
     setTab(tab === t ? null : t);
     setOpened(new Set([...opened, t]));
+    writeParams({ review: tab === t ? null : t });
   };
+  // The tab in the URL. After mounting, not as the first state: the tabs are
+  // rendered at build, and hydrating does not correct what differs.
+  useEffect(() => {
+    const asked = TABS.find((t) => t.id === readParam("review"));
+    if (asked) choose(asked.id);
+  }, []);
 
   return (
     <section class="rounded-lg border border-white/8 bg-surface/40 px-4 py-3 space-y-3">

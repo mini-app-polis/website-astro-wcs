@@ -56,6 +56,10 @@ is required, in [`.env.example`](.env.example). All are read at build time and b
 
 Redirects: `/book-now` → `/booking/lessons` and `/spotify` → `/listen` (astro.config), `/submit-music` → deejaytools.com (`public/_redirects`).
 
+## Links to a selection
+
+What a page has selected (a filter, a view, an open item) is kept in its URL, so the address bar can be shared. Read and write it with `src/lib/url-state.ts`, and check a value against the page's options before using it: a link says whatever its author wrote. A default such as this year is left out. Student names and the notes search stay out of the URL.
+
 ## Deploy
 
 CI is the canonical pipeline from `mini-app-polis/.github` (`.github/workflows/ci.yml`): it builds the site and uploads `dist` to Cloudflare Pages, the dev site from `dev` and production, after a release, from `main`; Pages' own Git builds are off. The build values come from repository variables synced from Doppler by `infra`, and the `smoke` job checks the deployed site.

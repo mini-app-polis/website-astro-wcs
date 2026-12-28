@@ -28,6 +28,15 @@ function clerk(): ClerkLike | undefined {
   return (globalThis as { Clerk?: ClerkLike }).Clerk;
 }
 
+/**
+ * The sign-in page, to come back to `from` after: a shared link to a private
+ * page still opens it for someone who is not signed in. Clerk reads
+ * `redirect_url` itself and follows it only within this site.
+ */
+export function signInPath(from: string = location.href): string {
+  return `/sign-in?redirect_url=${encodeURIComponent(from)}`;
+}
+
 /** Resolve once Clerk has loaded, or null if it never does. */
 export async function waitForClerk(
   timeoutMs = CLERK_TIMEOUT_MS,
@@ -119,7 +128,7 @@ export async function requireSession(apiBase?: string): Promise<string> {
       : "");
   const token = await getSessionToken();
   if (!token) {
-    location.replace("/sign-in");
+    location.replace(signInPath());
     await new Promise(() => {});
   }
   await ensureProfile(base, token as string);
@@ -155,7 +164,7 @@ export async function guardedFetch(
  */
 export function handleDenial(status: number): boolean {
   if (status === 401) {
-    location.replace("/sign-in");
+    location.replace(signInPath());
     return true;
   }
   if (status === 403) {

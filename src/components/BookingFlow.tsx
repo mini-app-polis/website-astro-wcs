@@ -4,6 +4,7 @@ import {
   book,
   bookingBody,
   booksHere,
+  choiceKey,
   choiceLengths,
   defaultOption,
   fetchAvailability,
@@ -24,6 +25,7 @@ import {
   type Choice,
   type PriceOption,
 } from "../lib/booking";
+import { readParam, writeParams } from "../lib/url-state";
 
 // The guided booking flow (VN-7): one button on the page opens a dialog that
 // goes a step at a time. First where the lesson is: a choice with a booking
@@ -31,7 +33,8 @@ import {
 // API; one without links to its own booking page. Each step, once answered,
 // folds to one line with a way to change it. Closing the dialog (its close
 // button, Escape or a click outside it) starts over; it stays open while a
-// booking is being made.
+// booking is being made. The place is in the URL (?lesson=), so a link can open
+// the dialog on it.
 //
 // A place may offer more than one length (each its own booking type): their
 // open times show as one calendar, and once a time is chosen the visitor
@@ -195,9 +198,23 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
+  useEffect(() => {
+    const asked = readParam("lesson");
+    const index = asked ? choices.findIndex((c) => choiceKey(c) === asked) : -1;
+    if (index < 0) return;
+    setPlaceIndex(index);
+    setOpen(true);
+  }, []);
+
+  function pickPlace(index: number) {
+    setPlaceIndex(index);
+    writeParams({ lesson: choiceKey(choices[index]) });
+  }
+
   // Another place: its times and form start fresh.
   function changePlace() {
     setPlaceIndex(null);
+    writeParams({ lesson: null });
     pickTime(null);
     setDayKey(null);
     setMonth(null);
@@ -209,6 +226,7 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
   function close() {
     setOpen(false);
     setPlaceIndex(null);
+    writeParams({ lesson: null });
     pickTime(null);
     setDayKey(null);
     setMonth(null);
@@ -372,7 +390,7 @@ export default function BookingFlow({ apiBase, turnstileSiteKey, question, choic
       <div class="grid gap-3">
         {choices.map((choice, i) =>
           booksHere(choice) ? (
-            <button type="button" class={CARD} onClick={() => setPlaceIndex(i)}>
+            <button type="button" class={CARD} onClick={() => pickPlace(i)}>
               {choice.label}
               {choice.detail && <span class="mt-1 block text-xs font-light text-slate-400">{choice.detail}</span>}
             </button>

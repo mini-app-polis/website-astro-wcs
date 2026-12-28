@@ -9,6 +9,7 @@ import {
   bookingBody,
   bookingError,
   booksHere,
+  choiceKey,
   choiceLengths,
   defaultOption,
   fetchAvailability,
@@ -248,4 +249,13 @@ test("the same open time lands on the day and hour of the zone it is shown in", 
     [["2026-12-19", "12:00 AM"]],
   );
   assert.equal(whenText("2026-12-19T05:00:00Z", "America/New_York"), "Sat, Dec 19 at 12:00 AM");
+});
+
+test("a link names a place by its booking type, the first of several lengths", () => {
+  assert.equal(choiceKey({ label: "Here", typeId: "wcs-here" }), "wcs-here");
+  assert.equal(
+    choiceKey({ label: "There", lengths: [{ label: "50", typeId: "wcs-50" }, { label: "25", typeId: "wcs-25" }] }),
+    "wcs-50",
+  );
+  assert.equal(choiceKey({ label: "Away", href: "https://example.com" }), null);
 });
