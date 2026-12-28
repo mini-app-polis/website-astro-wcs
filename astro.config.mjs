@@ -1,8 +1,10 @@
 import { defineConfig } from "astro/config";
 import tailwindcss from "@tailwindcss/vite";
+import sitemap from "@astrojs/sitemap";
 import clerk from "@clerk/astro";
 import preact from "@astrojs/preact";
 import requireEnv from "./integrations/require-env.mjs";
+import { inSitemap } from "./src/lib/listing.ts";
 
 // Static. No adapter, no server runtime, no bindings — the same shape as the
 // fleet's other sites.
@@ -31,7 +33,7 @@ export default defineConfig({
     "/book-now": "/booking/lessons",
     "/spotify": "/listen",
   },
-  integrations: [requireEnv(["PUBLIC_API_URL", "PUBLIC_TURNSTILE_SITE_KEY", "GOOGLE_CALENDAR_PUBLIC_API_KEY"]), clerk(), preact()],
+  integrations: [requireEnv(["PUBLIC_API_URL", "PUBLIC_TURNSTILE_SITE_KEY", "GOOGLE_CALENDAR_PUBLIC_API_KEY"]), clerk(), preact(), sitemap({ filter: (page) => inSitemap(new URL(page).pathname) })],
   vite: {
     plugins: [tailwindcss()],
   },

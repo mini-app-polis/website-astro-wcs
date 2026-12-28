@@ -12,7 +12,11 @@ const fallbackHref = `https://calendar.google.com/calendar/embed?${new URLSearch
 })}`;
 ---
 
-<Page title="Locate" subtitle="Where is Kaiano dancing and DJing?">
+<Page
+  title="Locate"
+  subtitle="Where is Kaiano dancing and DJing?"
+  description="Where Kaiano Levine is dancing and DJing."
+>
   <EventCalendar
     client:only="preact"
     calendarId={calendarId}

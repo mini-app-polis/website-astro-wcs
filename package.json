@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@astrojs/preact": "6.1.7",
+    "@astrojs/sitemap": "3.7.8",
     "@clerk/astro": "4.2.1",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "7.5.2",

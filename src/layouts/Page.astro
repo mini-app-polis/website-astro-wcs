@@ -4,14 +4,16 @@ import Base from "./Base.astro";
 interface Props {
   title: string;
   subtitle?: string;
+  /** For search results and share previews; the subtitle when not given. */
+  description?: string;
   ogImage?: string;
   ogType?: string;
 }
 
-const { title, subtitle, ogImage, ogType } = Astro.props;
+const { title, subtitle, description = subtitle, ogImage, ogType } = Astro.props;
 ---
 
-<Base title={title} description={subtitle ?? title} ogImage={ogImage} ogType={ogType}>
+<Base title={title} description={description ?? title} ogImage={ogImage} ogType={ogType}>
   <Fragment slot="head"><slot name="head" /></Fragment>
   <section class="space-y-5">
     <header>
