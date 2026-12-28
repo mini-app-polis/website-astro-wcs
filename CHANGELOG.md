@@ -1,3 +1,9 @@
+# [2.42.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.41.0...v2.42.0) (2026-12-28)
+
+### Features
+
+* **admin:** edit the links page from the site ([0a15e85](https://github.com/mini-app-polis/website-astro-wcs/commit/0a15e853379a338e509d2f41659a9f8bdc5c97f3))
+
 # [2.41.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.40.0...v2.41.0) (2026-12-28)
 
 ### Features
