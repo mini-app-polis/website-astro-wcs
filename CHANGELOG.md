@@ -1,3 +1,9 @@
+# [2.43.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.42.0...v2.43.0) (2026-12-28)
+
+### Features
+
+* **seo:** add the sitemap, icons and page descriptions, and unlist private pages ([105804a](https://github.com/mini-app-polis/website-astro-wcs/commit/105804a29e8c9f7e2098a61b0bc4ea491a903220))
+
 # [2.42.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.41.0...v2.42.0) (2026-12-28)
 
 ### Features
