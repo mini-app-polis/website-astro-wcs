@@ -22,3 +22,12 @@ export function safeUrl(value: unknown): string | null {
 export function driveFileUrl(fileId: string): string {
   return `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/view`;
 }
+
+/**
+ * A page's address as visitors see it, from `Astro.url.pathname`: with each
+ * page built as one file, a build gives the file's name (`/sets.html`) where
+ * the dev server gives the address (`/sets`).
+ */
+export function pagePath(pathname: string): string {
+  return pathname.replace(/\/index\.html$|\.html$|\/$/, "") || "/";
+}

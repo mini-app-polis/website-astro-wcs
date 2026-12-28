@@ -93,7 +93,7 @@ export default function LogSong({ apiBase }: Props) {
     setQueued(readQueue(localStorage));
     flush();
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/log-song-sw.js", { scope: "/admin/log-song/" }).catch(() => {});
+      navigator.serviceWorker.register("/log-song-sw.js", { scope: "/admin/log-song" }).catch(() => {});
     }
     window.addEventListener("online", flush);
     return () => window.removeEventListener("online", flush);

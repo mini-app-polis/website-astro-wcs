@@ -3,8 +3,8 @@
 // page's own shell is cached, never a request to the API: songs are sent by
 // the page, with the owner's session, when it is online again.
 
-const CACHE = "log-song-v1";
-const SHELL = "/admin/log-song/";
+const CACHE = "log-song-v2";
+const SHELL = "/admin/log-song";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.add(SHELL)));
@@ -21,16 +21,20 @@ self.addEventListener("activate", (event) => {
 });
 
 // The page, network first: the newest when online, the kept copy offline,
-// whatever share parameters the URL carries.
+// whatever share parameters the URL carries. An app installed when the address
+// ended in a slash still opens there, and is redirected: that is not the page,
+// so it is not kept.
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET" || url.origin !== self.location.origin) return;
-  if (url.pathname !== SHELL && url.pathname !== SHELL.slice(0, -1)) return;
+  if (url.pathname !== SHELL && url.pathname !== `${SHELL}/`) return;
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        const copy = response.clone();
-        caches.open(CACHE).then((cache) => cache.put(SHELL, copy));
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(SHELL, copy));
+        }
         return response;
       })
       .catch(() => caches.match(SHELL)),
