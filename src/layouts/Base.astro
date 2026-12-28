@@ -1,5 +1,6 @@
 ---
 import { pagePath } from "../lib/url";
+import { isUnlisted } from "../lib/listing";
 import Nav from "../components/Nav.astro";
 import Footer from "../components/Footer.astro";
 import "../styles/global.css";
@@ -18,7 +19,8 @@ const {
   ogType = "website",
 } = Astro.props;
 
-const canonicalUrl = new URL(pagePath(Astro.url.pathname), Astro.site).href;
+const path = pagePath(Astro.url.pathname);
+const canonicalUrl = new URL(path, Astro.site).href;
 const ogImageUrl = new URL(ogImage, Astro.site).href;
 const pageTitle = title === "Kaiano Levine" ? title : `${title} — Kaiano Levine`;
 
@@ -37,6 +39,8 @@ const apiUrl = import.meta.env.PUBLIC_API_URL ?? "";
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
 
+    {isUnlisted(path) && <meta name="robots" content="noindex" />}
+
     <!-- Open Graph -->
     <meta property="og:type" content={ogType} />
     <meta property="og:url" content={canonicalUrl} />
@@ -45,6 +49,7 @@ const apiUrl = import.meta.env.PUBLIC_API_URL ?? "";
     <meta property="og:image" content={ogImageUrl} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={pageTitle} />
     <meta property="og:site_name" content="Kaiano Levine" />
     <meta property="og:locale" content="en_US" />
 
@@ -61,7 +66,10 @@ const apiUrl = import.meta.env.PUBLIC_API_URL ?? "";
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,700;0,900;1,700;1,900&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
 
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#0d0d0f" />
     <slot name="head" />
   </head>
   <body class="min-h-screen bg-gradient-to-b from-canvas2 to-canvas">

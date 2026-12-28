@@ -9,7 +9,12 @@ const years = Array.from({ length: maxYear - minYear + 1 }, (_, i) => maxYear - 
 const apiBase = getApiBase();
 ---
 
-<Page title="Full History" subtitle={`${minYear}–${maxYear}`}>
+<Page
+  title="Full History"
+  subtitle={`${minYear}–${maxYear}`}
+  description="Every set DJ Marvel (Kaiano Levine) has played, year by year, with its full track list."
+  ogImage="/og/dj-marvel.png"
+>
   <a
     href="/sets/collection"
     class="group mb-8 flex flex-wrap items-baseline justify-between gap-3 rounded-2xl border border-white/[0.07] bg-surface px-5 py-4 transition-colors hover:border-accent/60 hover:bg-surface2"

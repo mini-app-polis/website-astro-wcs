@@ -9,7 +9,11 @@ import { getApiBase } from "../../lib/api";
 const apiBase = getApiBase();
 ---
 
-<Page title="Complete Collection">
+<Page
+  title="Complete Collection"
+  description="Every song DJ Marvel (Kaiano Levine) has played, by how many years it has been in the sets."
+  ogImage="/og/dj-marvel.png"
+>
   <div class="space-y-6" data-collection data-api-base={apiBase}>
     <a
       href="/sets"
