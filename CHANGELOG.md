@@ -1,3 +1,9 @@
+## [2.43.1](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.43.0...v2.43.1) (2026-12-29)
+
+### Bug Fixes
+
+* **nav:** ask the API about admin status once per signed-in user ([521060b](https://github.com/mini-app-polis/website-astro-wcs/commit/521060b8ccbb88616c89392e18ff89f048960860))
+
 # [2.43.0](https://github.com/mini-app-polis/website-astro-wcs/compare/v2.42.0...v2.43.0) (2026-12-28)
 
 ### Features
