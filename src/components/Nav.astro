@@ -326,6 +326,8 @@ function isActive(href: string) {
 </script>
 
 <script>
+  import { createAdminMenuCheck } from "../lib/admin-menu";
+
   // Client-side admin reveal.
   //
   // The SSR pass in Nav.astro tries to determine isAdmin via verifyToken +
@@ -371,40 +373,34 @@ function isActive(href: string) {
     return null;
   }
 
-  async function checkAdminStatus() {
-    const Clerk = await waitForClerk();
-    if (!Clerk) return;
+  // The listener below also fires on every session token renewal, so the
+  // check is keyed on the signed-in user: one call per person, not per event.
+  const checkAdminStatus = createAdminMenuCheck({
+    currentUserId: async () => {
+      const Clerk = await waitForClerk();
+      return Clerk && Clerk.user && Clerk.session ? Clerk.user.id : null;
+    },
+    fetchIsAdmin: async () => {
+      const Clerk = await waitForClerk();
+      const apiBase = document.documentElement.dataset.apiUrl;
+      if (!Clerk || !Clerk.session || !apiBase) return null;
 
-    if (!Clerk.user || !Clerk.session) {
-      // Signed out — make sure admin items are hidden (handles in-page sign-out)
-      hideAdminItems();
-      return;
-    }
-
-    const apiBase = document.documentElement.dataset.apiUrl;
-    if (!apiBase) return;
-
-    try {
       const token = await Clerk.session.getToken();
-      if (!token) return;
+      if (!token) return null;
 
       const base = apiBase.replace(/\/$/, "");
       const res = await fetch(base + "/v1/wcs/me", {
         headers: { Authorization: "Bearer " + token },
       });
-      if (!res.ok) return; // 404 (no profile) → not admin; leave hidden
+      if (res.status === 404) return false; // no profile → not admin
+      if (!res.ok) return null;
 
       const json = await res.json().catch(() => null);
-      const isAdmin = json && json.data && json.data.is_admin === true;
-      if (isAdmin) {
-        revealAdminItems();
-      } else {
-        hideAdminItems();
-      }
-    } catch (err) {
-      console.warn("[nav] admin-status check failed:", err);
-    }
-  }
+      return !!(json && json.data && json.data.is_admin === true);
+    },
+    reveal: revealAdminItems,
+    hide: hideAdminItems,
+  });
 
   // Run once on load, and again whenever Clerk's auth state changes
   // (covers in-page sign-in / sign-out without a full reload).
