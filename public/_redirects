@@ -1,4 +1,4 @@
-# The only rule here, deliberately.
+# No rewrites to a shell page here, deliberately.
 #
 # There used to be 200 rewrites mapping /notes/<id> onto a shell page. They
 # caused a redirect loop in production: the shell lived inside the namespace it
@@ -11,3 +11,49 @@
 # id in a query parameter instead, so there is no rewrite behaviour left to get
 # wrong. See docs/STATIC-AUTH-OFFLOAD.md.
 /submit-music https://deejaytools.com/ 301
+
+# Addresses used to end in a slash, and Cloudflare Pages redirected /x to /x/
+# permanently, so browsers of earlier visitors saved that redirect. Pages now
+# redirects /x/ to /x, and the two together loop (ERR_TOO_MANY_REDIRECTS).
+# These rules serve the page at its old address instead, which ends the loop.
+# Exact paths only, no wildcards. A new page needs no rule here.
+/about/ /about 200
+/admin/ /admin 200
+/admin/catalog/ /admin/catalog 200
+/admin/catalog/duplicates/ /admin/catalog/duplicates 200
+/admin/catalog/reconcile/ /admin/catalog/reconcile 200
+/admin/catalog/rules/ /admin/catalog/rules 200
+/admin/catalog/unidentified/ /admin/catalog/unidentified 200
+/admin/discovery/ /admin/discovery 200
+/admin/links/ /admin/links 200
+/admin/log-song/ /admin/log-song 200
+/admin/notes/ /admin/notes 200
+/admin/notes/detail/ /admin/notes/detail 200
+/admin/users/ /admin/users 200
+/admin/wiki/ /admin/wiki 200
+/admin/wiki/page/ /admin/wiki/page 200
+/book-now/ /book-now 200
+/booking/ /booking 200
+/booking/lessons/ /booking/lessons 200
+/booking/press-kit/ /booking/press-kit 200
+/catalog/ /catalog 200
+/contact/ /contact 200
+/dj-marvel/ /dj-marvel 200
+/listen/ /listen 200
+/live/ /live 200
+/locate/ /locate 200
+/notes/ /notes 200
+/notes/admin/ /notes/admin 200
+/notes/admin/detail/ /notes/admin/detail 200
+/notes/ask/ /notes/ask 200
+/notes/detail/ /notes/detail 200
+/sets/ /sets 200
+/sets/collection/ /sets/collection 200
+/sets/detail/ /sets/detail 200
+/sets/summary/ /sets/summary 200
+/sign-in/ /sign-in 200
+/spotify/ /spotify 200
+/survey/ /survey 200
+/thanks/ /thanks 200
+/wiki/ /wiki 200
+/wiki/page/ /wiki/page 200
