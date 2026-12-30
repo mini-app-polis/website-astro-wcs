@@ -16,8 +16,7 @@
 # permanently, so browsers of earlier visitors saved that redirect. Pages now
 # redirects /x/ to /x, and the two together loop (ERR_TOO_MANY_REDIRECTS).
 # These rules serve the page at its old address instead, which ends the loop.
-# Exact paths only, no wildcards. Only pages that existed when the slash was
-# dropped (December 2026) need one: a new page needs no rule here.
+# Exact paths only, no wildcards. A new page needs no rule here.
 /about/ /about 200
 /admin/ /admin 200
 /admin/catalog/ /admin/catalog 200
