@@ -17,6 +17,11 @@ export type AdminMenuDeps = {
   hide: () => void;
 };
 
+/**
+ * Build the menu's admin check: call it on load and on every auth event, and
+ * it asks the API only when the signed-in person has changed since the last
+ * answer, then shows or hides the admin links.
+ */
 export function createAdminMenuCheck(deps: AdminMenuDeps): () => Promise<void> {
   let askedFor: string | null = null;
   let inFlight: string | null = null;
