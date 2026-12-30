@@ -26,7 +26,7 @@ export default defineConfig({
   site: "https://wcs.kaianolevine.com",
   output: "static",
   // Addresses have no slash at the end: each page is one file (sets.html),
-  // which Cloudflare Pages serves at /sets, redirecting /sets/ to it.
+  // which Cloudflare Pages serves at /sets. For /sets/, see public/_redirects.
   trailingSlash: "never",
   build: { format: "file" },
   redirects: {
